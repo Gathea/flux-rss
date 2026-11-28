@@ -1,0 +1,1161 @@
+// --- Injection dynamique du Manifest PWA ---
+const manifest = {
+    "name": "RSS Reader",
+    "short_name": "RSS",
+    "start_url": window.location.origin + window.location.pathname,
+    "display": "standalone",
+    "background_color": "#f8fafc",
+    "theme_color": "#ffffff",
+    "icons": [
+        { "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>", "sizes": "192x192", "type": "image/svg+xml" },
+        { "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>", "sizes": "512x512", "type": "image/svg+xml" }
+    ]
+};
+const blob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+const link = document.createElement('link');
+link.rel = 'manifest';
+link.href = URL.createObjectURL(blob);
+document.head.appendChild(link);
+
+// --- Injection dynamique du Favicon ---
+const iconLink = document.createElement('link');
+iconLink.rel = 'icon';
+iconLink.href = manifest.icons[0].src;
+document.head.appendChild(iconLink);
+
+
+// --- Enregistrement du Service Worker (OBLIGATOIRE POUR PWA) ---
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        // Note: Assurez-vous d'avoir un fichier sw.js à la racine si vous voulez le support hors-ligne réel
+        navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('Service Worker enregistré', reg))
+            .catch(err => console.log('Erreur Service Worker (normal si sw.js absent)', err));
+    });
+}
+
+// --- Gestion de l'installation PWA ---
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    const banner = document.getElementById('installBanner');
+    banner.classList.remove('hidden');
+    setTimeout(() => banner.classList.remove('translate-y-full'), 100);
+    console.log("Événement d'installation PWA capturé !");
+});
+
+/**
+ * Logique de l'application
+ */
+const app = {
+    STORAGE_KEY: 'rss_feeds_v2', 
+    STORAGE_KEY_READ: 'rss_read_v1',
+    STORAGE_KEY_FAVS: 'rss_favs_v1',
+    STORAGE_KEY_CACHE: 'rss_articles_cache_v1', 
+    API_BASE: 'https://api.rss2json.com/v1/api.json?rss_url=',
+    
+    state: {
+        feeds: [],
+        articles: [],
+        readArticles: new Set(),
+        favorites: [],
+        loading: false,
+        filter: 'all',
+        storageAvailable: true,
+        feedToDeleteIndex: null,
+        feedToRenameIndex: null,
+        categoryToRename: null,
+        foundFeed: null,
+        scannedFeed: null
+    },
+
+    init() {
+        try {
+            localStorage.setItem('test', 'test');
+            localStorage.removeItem('test');
+            this.state.storageAvailable = true;
+            document.getElementById('storageStatus').innerText = "Sauvegarde locale activée";
+        } catch (e) {
+            this.state.storageAvailable = false;
+            document.getElementById('storageStatus').innerHTML = "<span class='text-orange-500'>⚠ Mode Session (Non sauvegardé)</span>";
+            this.showToast('Attention : Sauvegarde impossible sur fichier local', 'error');
+        }
+
+        let saved = null;
+        if(this.state.storageAvailable) saved = localStorage.getItem(this.STORAGE_KEY);
+
+        if (saved) {
+            this.state.feeds = JSON.parse(saved).map(f => ({ ...f, category: f.category || 'Général' }));
+        } else {
+            this.state.feeds = [
+                { url: 'https://www.lemonde.fr/rss/une.xml', title: 'Le Monde', category: 'Actualités' },
+                { url: 'https://korben.info/feed', title: 'Korben', category: 'Tech' },
+                { url: 'https://www.science-et-vie.com/feed', title: 'Science & Vie', category: 'Sciences' }
+            ];
+            this.saveFeeds();
+        }
+
+        if(this.state.storageAvailable) {
+            const savedRead = localStorage.getItem(this.STORAGE_KEY_READ);
+            if (savedRead) this.state.readArticles = new Set(JSON.parse(savedRead));
+            
+            const savedFavs = localStorage.getItem(this.STORAGE_KEY_FAVS);
+            if (savedFavs) this.state.favorites = JSON.parse(savedFavs);
+
+            const cachedArticles = localStorage.getItem(this.STORAGE_KEY_CACHE);
+            if(cachedArticles) {
+                this.state.articles = JSON.parse(cachedArticles);
+                this.renderArticles();
+                document.getElementById('pwaStatus').classList.remove('hidden');
+                document.getElementById('lastUpdate').innerText = "Chargé depuis le cache";
+            }
+        }
+
+        this.updateCategoriesUI();
+        this.renderFeedList();
+        
+        if(navigator.onLine) {
+            this.fetchAllFeeds();
+        }
+        
+        lucide.createIcons();
+        this.setupEventListeners();
+
+        window.addEventListener('online', () => this.showToast("Connexion rétablie"));
+        window.addEventListener('offline', () => this.showToast("Mode hors-ligne activé", "error"));
+    },
+
+    setupEventListeners() {
+        document.getElementById('addModal').addEventListener('click', (e) => { if (e.target.id === 'addModal') this.closeModal(); });
+        document.getElementById('finderModal').addEventListener('click', (e) => { if (e.target.id === 'finderModal') this.closeFinderModal(); });
+        document.getElementById('scannerModal').addEventListener('click', (e) => { if (e.target.id === 'scannerModal') this.closeScannerModal(); });
+        document.getElementById('deleteModal').addEventListener('click', (e) => { if (e.target.id === 'deleteModal') this.closeDeleteModal(); });
+        document.getElementById('renameModal').addEventListener('click', (e) => { if (e.target.id === 'renameModal') this.closeRenameModal(); });
+        document.getElementById('renameFeedModal').addEventListener('click', (e) => { if (e.target.id === 'renameFeedModal') this.closeRenameFeedModal(); });
+        document.getElementById('infoModal').addEventListener('click', (e) => { if (e.target.id === 'infoModal') this.closeInfoModal(); });
+    },
+
+    saveFeeds() {
+        this.updateCategoriesUI();
+        if(!this.state.storageAvailable) return;
+        try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state.feeds)); } catch (e) { console.warn(e); }
+    },
+
+    saveReadArticles() {
+        if(!this.state.storageAvailable) return;
+        try { localStorage.setItem(this.STORAGE_KEY_READ, JSON.stringify([...this.state.readArticles])); } catch (e) { console.warn(e); }
+    },
+
+    saveFavorites() {
+        if(!this.state.storageAvailable) return;
+        try { localStorage.setItem(this.STORAGE_KEY_FAVS, JSON.stringify(this.state.favorites)); } catch (e) { console.warn(e); }
+    },
+
+    saveCache() {
+        if(!this.state.storageAvailable || this.state.articles.length === 0) return;
+        const toCache = this.state.articles.slice(0, 300);
+        try { localStorage.setItem(this.STORAGE_KEY_CACHE, JSON.stringify(toCache)); } catch (e) {}
+    },
+
+    exportConfig() {
+        const data = {
+            feeds: this.state.feeds,
+            favorites: this.state.favorites,
+            readArticles: [...this.state.readArticles],
+            timestamp: new Date().toISOString(),
+            version: 1
+        };
+        
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `rss_backup_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        this.showToast('Sauvegarde exportée !');
+    },
+
+    importConfig(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                if (data.feeds && Array.isArray(data.feeds)) {
+                    this.state.feeds = data.feeds;
+                    this.saveFeeds();
+                }
+                if (data.favorites && Array.isArray(data.favorites)) {
+                    this.state.favorites = data.favorites;
+                    this.saveFavorites();
+                }
+                if (data.readArticles && Array.isArray(data.readArticles)) {
+                    this.state.readArticles = new Set(data.readArticles);
+                    this.saveReadArticles();
+                }
+                
+                this.updateCategoriesUI();
+                this.renderFeedList();
+                this.fetchAllFeeds();
+                this.showToast('Configuration restaurée avec succès');
+            } catch (err) {
+                console.error(err);
+                this.showToast('Fichier invalide ou corrompu', 'error');
+            }
+        };
+        reader.readAsText(file);
+        input.value = '';
+    },
+
+    toggleFavorite(link) {
+        const index = this.state.favorites.findIndex(a => a.link === link);
+        if (index !== -1) {
+            this.state.favorites.splice(index, 1);
+            this.showToast('Retiré des favoris');
+        } else {
+            const article = this.state.articles.find(a => a.link === link);
+            if (article) {
+                this.state.favorites.push(article);
+                this.showToast('Ajouté aux favoris');
+            }
+        }
+        this.saveFavorites();
+        if (this.state.filter === 'favorites') {
+            app.renderArticles();
+        } else {
+            this.updateFavoriteIcons();
+        }
+        this.renderFeedList(); 
+    },
+
+    isFavorite(link) {
+        return this.state.favorites.some(a => a.link === link);
+    },
+
+    updateFavoriteIcons() {
+        const buttons = document.querySelectorAll('.fav-btn');
+        buttons.forEach(btn => {
+            const link = btn.getAttribute('data-link');
+            const icon = btn.querySelector('svg') || btn.querySelector('i');
+            if (!icon) return; 
+            if (this.isFavorite(link)) {
+                icon.setAttribute('fill', 'currentColor');
+                icon.classList.add('text-yellow-400');
+                icon.classList.remove('text-slate-300');
+            } else {
+                icon.setAttribute('fill', 'none');
+                icon.classList.remove('text-yellow-400');
+                icon.classList.add('text-slate-300');
+            }
+        });
+    },
+
+    getCategoryOptions() {
+        const categories = [...new Set(this.state.feeds.map(f => f.category))].sort();
+        let html = categories.map(c => `<option value="${c}">${c}</option>`).join('');
+        html += `<option value="__NEW__" class="font-bold text-blue-600 bg-blue-50">+ Créer un dossier...</option>`;
+        return html;
+    },
+
+    updateCategoriesUI() {
+        const html = this.getCategoryOptions();
+        const mainSelect = document.getElementById('categorySelect');
+        const scannerSelect = document.getElementById('scannerCategorySelect');
+        if (mainSelect) mainSelect.innerHTML = html;
+        if (scannerSelect) scannerSelect.innerHTML = html;
+    },
+
+    handleCategoryChange(value) {
+        const inputWrapper = document.getElementById('newCategoryInputWrapper');
+        const select = document.getElementById('categorySelect');
+        const customInput = document.getElementById('customCategoryInput');
+        if (value === '__NEW__') {
+            select.classList.add('hidden');
+            inputWrapper.classList.remove('hidden');
+            customInput.focus();
+            customInput.value = '';
+        } else {
+            select.classList.remove('hidden');
+            inputWrapper.classList.add('hidden');
+        }
+    },
+
+    resetCategorySelection() {
+        const inputWrapper = document.getElementById('newCategoryInputWrapper');
+        const select = document.getElementById('categorySelect');
+        select.classList.remove('hidden');
+        inputWrapper.classList.add('hidden');
+        select.value = select.options[0].value;
+    },
+
+    handleScannerCategoryChange(value) {
+        const inputWrapper = document.getElementById('scannerNewCategoryWrapper');
+        const select = document.getElementById('scannerCategorySelect');
+        const customInput = document.getElementById('scannerCustomCategory');
+        if (value === '__NEW__') {
+            select.classList.add('hidden');
+            inputWrapper.classList.remove('hidden');
+            customInput.focus();
+            customInput.value = '';
+        } else {
+            select.classList.remove('hidden');
+            inputWrapper.classList.add('hidden');
+        }
+    },
+
+    resetScannerCategory() {
+        const inputWrapper = document.getElementById('scannerNewCategoryWrapper');
+        const select = document.getElementById('scannerCategorySelect');
+        select.classList.remove('hidden');
+        inputWrapper.classList.add('hidden');
+        select.value = select.options[0].value;
+    },
+
+    markAsRead(url) {
+        if (this.state.readArticles.has(url)) return;
+        this.state.readArticles.add(url);
+        this.saveReadArticles();
+        const links = document.querySelectorAll(`a[href="${url}"]`);
+        links.forEach(link => {
+            const card = link.closest('article');
+            if (card) this.applyReadStyles(card, true);
+        });
+        this.renderFeedList(); 
+    },
+
+    markAllAsRead() {
+        let targets = [];
+        if (this.state.filter === 'all') {
+            targets = this.state.articles;
+        } else if (this.state.filter === 'favorites') {
+            targets = this.state.favorites;
+        } else {
+            targets = this.state.articles.filter(a => a.sourceUrl === this.state.filter);
+        }
+
+        if (targets.length === 0) return;
+
+        let count = 0;
+        targets.forEach(article => {
+            if (!this.state.readArticles.has(article.link)) {
+                this.state.readArticles.add(article.link);
+                count++;
+            }
+        });
+
+        if (count === 0) {
+            this.showToast('Aucun nouvel article à marquer.');
+            return;
+        }
+
+        this.saveReadArticles();
+        this.renderArticles();
+        this.renderFeedList();
+        this.showToast(`${count} articles marqués comme lus`);
+    },
+
+    toggleRead(url) {
+        if (this.state.readArticles.has(url)) {
+            this.state.readArticles.delete(url);
+        } else {
+            this.state.readArticles.add(url);
+        }
+        this.saveReadArticles();
+        const scrollPos = document.getElementById('mainScroll').scrollTop;
+        this.renderArticles();
+        document.getElementById('mainScroll').scrollTop = scrollPos;
+        this.renderFeedList(); 
+    },
+
+    applyReadStyles(cardElement, isRead) {
+        const title = cardElement.querySelector('h3');
+        if (isRead) {
+            cardElement.className = "bg-slate-200/80 rounded-xl border border-slate-300 overflow-hidden transition-all duration-300 flex flex-col h-full group relative opacity-60 grayscale";
+            if (title) {
+                title.classList.remove('text-slate-800', 'font-bold');
+                title.classList.add('text-slate-600', 'font-normal');
+            }
+        } else {
+            cardElement.className = "bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col h-full group relative";
+            if (title) {
+                title.classList.add('text-slate-800', 'font-bold');
+                title.classList.remove('text-slate-600', 'font-normal');
+            }
+        }
+    },
+
+    async fetchAllFeeds() {
+        if (!navigator.onLine) {
+            this.showToast("Pas de connexion Internet. Affichage du cache.", "error");
+            return;
+        }
+
+        this.setLoading(true);
+        this.state.articles = [];
+        document.getElementById('articlesGrid').innerHTML = '';
+        
+        const updateLabel = document.getElementById('lastUpdate');
+        const loadingStatus = document.getElementById('loadingStatus');
+        loadingStatus.classList.remove('hidden');
+
+        let failureCount = 0;
+
+        for (let i = 0; i < this.state.feeds.length; i++) {
+            const feed = this.state.feeds[i];
+            updateLabel.innerText = `Récupération : ${feed.title} (${i+1}/${this.state.feeds.length})`;
+            
+            try {
+                const res = await fetch(this.API_BASE + encodeURIComponent(feed.url));
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if(data.status === 'ok') {
+                    const items = data.items.map(item => ({
+                        ...item,
+                        sourceTitle: feed.title || data.feed.title,
+                        sourceUrl: feed.url,
+                        category: feed.category || 'Général',
+                        extractedImage: this.extractImage(item)
+                    }));
+                    this.state.articles.push(...items);
+                } else {
+                    throw new Error('API RSS Error');
+                }
+            } catch (err) {
+                console.warn(`Problème avec le flux ${feed.url}:`, err);
+                failureCount++;
+            }
+        }
+
+        if (failureCount > 0) {
+            this.showToast(`${failureCount} flux n'ont pas pu être chargés.`, 'error');
+        }
+
+        this.state.articles.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+        this.saveCache();
+
+        if (this.state.filter !== 'favorites') {
+            app.renderArticles();
+        } else {
+            app.renderArticles(); 
+        }
+        
+        this.renderFeedList();
+        this.setLoading(false);
+        loadingStatus.classList.add('hidden');
+        
+        const now = new Date();
+        updateLabel.innerText = `Dernière mise à jour : ${now.toLocaleTimeString()}`;
+    },
+
+    extractImage(item) {
+        if (item.thumbnail) return item.thumbnail;
+        if (item.enclosure && item.enclosure.link) return item.enclosure.link;
+        const imgRex = /<img.*?src="(.*?)"/;
+        const match = imgRex.exec(item.description);
+        if (match) return match[1];
+        return null;
+    },
+
+    setLoading(isLoading) {
+        this.state.loading = isLoading;
+        const loader = document.getElementById('loader');
+        const grid = document.getElementById('articlesGrid');
+        if (isLoading) {
+            loader.classList.remove('hidden');
+            grid.classList.add('opacity-50');
+        } else {
+            loader.classList.add('hidden');
+            grid.classList.remove('opacity-50');
+        }
+    },
+
+    renderFeedList() {
+        const list = document.getElementById('feedList');
+        list.innerHTML = '';
+
+        const totalUnread = this.state.articles.filter(a => !this.state.readArticles.has(a.link)).length;
+        const allBtn = document.createElement('div');
+        allBtn.className = `cursor-pointer px-4 py-3 rounded-lg flex items-center justify-between group transition-colors mb-1 ${this.state.filter === 'all' ? 'bg-blue-50 text-blue-700' : 'hover:bg-slate-100 text-slate-600'}`;
+        const badgeClass = totalUnread > 0 ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-400";
+        
+        allBtn.innerHTML = `
+            <div class="flex items-center gap-3 font-medium text-sm">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+                <span>Tous les flux</span>
+            </div>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full shadow-sm transition-colors ${badgeClass}">${totalUnread}</span>
+        `;
+        allBtn.onclick = () => this.filterArticles('all');
+        list.appendChild(allBtn);
+
+        const favBtn = document.createElement('div');
+        favBtn.className = `cursor-pointer px-4 py-3 rounded-lg flex items-center justify-between group transition-colors mb-4 ${this.state.filter === 'favorites' ? 'bg-yellow-50 text-yellow-700' : 'hover:bg-slate-100 text-slate-600'}`;
+        favBtn.innerHTML = `
+            <div class="flex items-center gap-3 font-medium text-sm">
+                <i data-lucide="star" class="w-4 h-4 ${this.state.filter === 'favorites' ? 'fill-current' : ''}"></i>
+                <span>Favoris</span>
+            </div>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full shadow-sm bg-slate-100 text-slate-400">${this.state.favorites.length}</span>
+        `;
+        favBtn.onclick = () => this.filterArticles('favorites');
+        list.appendChild(favBtn);
+
+        const grouped = this.state.feeds.reduce((acc, feed) => {
+            const cat = feed.category || 'Général';
+            if (!acc[cat]) acc[cat] = [];
+            acc[cat].push(feed);
+            return acc;
+        }, {});
+
+        Object.keys(grouped).sort().forEach(category => {
+            const catHeader = document.createElement('div');
+            catHeader.className = "px-4 py-2 mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between group/header";
+            
+            let renameBtn = '';
+            if (category !== 'Général') {
+                const safeCat = category.replace(/'/g, "\\'");
+                renameBtn = `
+                    <button onclick="app.openRenameModal('${safeCat}')" class="opacity-0 group-hover/header:opacity-100 p-1 hover:bg-slate-200 rounded transition-opacity" title="Renommer">
+                        <i data-lucide="edit-2" class="w-3 h-3 text-slate-500"></i>
+                    </button>
+                `;
+            }
+
+            catHeader.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <i data-lucide="folder" class="w-3 h-3"></i> ${category}
+                </div>
+                ${renameBtn}
+            `;
+            list.appendChild(catHeader);
+
+            grouped[category].forEach((feed) => {
+                const originalIndex = this.state.feeds.indexOf(feed);
+                const el = document.createElement('div');
+                const isActive = this.state.filter === feed.url;
+                const feedArticles = this.state.articles.filter(a => a.sourceUrl === feed.url);
+                const feedUnread = feedArticles.filter(a => !this.state.readArticles.has(a.link)).length;
+
+                el.className = `cursor-pointer px-4 py-2.5 mx-2 rounded-md flex items-center justify-between group transition-colors ${isActive ? 'bg-white border border-blue-100 shadow-sm' : 'hover:bg-slate-100 border border-transparent text-slate-600'}`;
+                
+                el.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden flex-1" onclick="app.filterArticles('${feed.url}')">
+                        <img src="https://www.google.com/s2/favicons?domain=${new URL(feed.url).hostname}" alt="" class="w-4 h-4 opacity-70">
+                        <span class="text-sm font-medium truncate ${isActive ? 'text-blue-700' : ''}">${feed.title}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        ${feedUnread > 0 ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full min-w-[1.2rem] text-center">${feedUnread}</span>` : ''}
+                        <button onclick="event.stopPropagation(); app.openRenameFeedModal(${originalIndex})" class="opacity-0 group-hover:opacity-100 p-1 hover:bg-blue-50 hover:text-blue-600 rounded transition-all" title="Renommer le flux">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="event.stopPropagation(); app.requestDeleteFeed(${originalIndex})" class="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 hover:text-red-600 rounded transition-all" title="Supprimer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(el);
+            });
+        });
+        lucide.createIcons();
+    },
+
+    renderArticles() {
+        const grid = document.getElementById('articlesGrid');
+        const empty = document.getElementById('emptyState');
+        grid.innerHTML = '';
+
+        let filtered = [];
+        if (this.state.filter === 'favorites') {
+            filtered = this.state.favorites.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+            document.getElementById('currentFeedTitle').innerText = 'Mes Favoris';
+        } else if (this.state.filter === 'all') {
+            filtered = this.state.articles;
+            document.getElementById('currentFeedTitle').innerText = 'Tous les articles';
+        } else {
+            filtered = this.state.articles.filter(a => a.sourceUrl === this.state.filter);
+            const feed = this.state.feeds.find(f => f.url === this.state.filter);
+            document.getElementById('currentFeedTitle').innerText = feed ? feed.title : 'Flux';
+        }
+
+        if (filtered.length === 0 && !this.state.loading) {
+            empty.classList.remove('hidden');
+            return;
+        }
+        empty.classList.add('hidden');
+
+        filtered.forEach(article => {
+            const date = new Date(article.pubDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' });
+            const isRead = this.state.readArticles.has(article.link);
+            const isFav = this.isFavorite(article.link);
+
+            const tempDiv = document.createElement("div");
+            tempDiv.innerHTML = article.description;
+            const textContent = tempDiv.textContent || tempDiv.innerText || "";
+            
+            const card = document.createElement('article');
+            this.applyReadStyles(card, isRead);
+            
+            let imageHtml = '';
+            if (article.extractedImage) {
+                imageHtml = `<div class="h-48 overflow-hidden bg-slate-100 relative">
+                                <img src="${article.extractedImage}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.display='none'">
+                             </div>`;
+            }
+            const safeLink = article.link.replace(/'/g, "\\'");
+
+            card.innerHTML = `
+                ${imageHtml}
+                <div class="absolute top-3 right-3 z-10 flex gap-2">
+                    <button onclick="event.stopPropagation(); app.toggleRead('${safeLink}')"
+                        class="p-2 rounded-full bg-white/90 shadow-sm hover:bg-white transition-colors border border-slate-100 group/read"
+                        title="${isRead ? 'Marquer comme non lu' : 'Marquer comme lu'}">
+                        <i data-lucide="${isRead ? 'check-circle-2' : 'circle'}" class="w-4 h-4 ${isRead ? 'text-green-600' : 'text-slate-300 group-hover/read:text-blue-500'}"></i>
+                    </button>
+                    
+                    <button onclick="event.stopPropagation(); app.toggleFavorite('${safeLink}')" 
+                        class="fav-btn p-2 rounded-full bg-white/90 shadow-sm hover:bg-white transition-colors border border-slate-100" 
+                        data-link="${article.link}" title="Ajouter aux favoris">
+                        <i data-lucide="star" class="w-4 h-4 ${isFav ? 'text-yellow-400' : 'text-slate-300'}" ${isFav ? 'fill="currentColor"' : 'fill="none"'}></i>
+                    </button>
+                </div>
+
+                <div class="p-5 flex flex-col flex-1">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="bg-blue-50 text-blue-700 text-xs font-bold px-2 py-1 rounded border border-blue-100 truncate max-w-[150px]">${article.sourceTitle}</span>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">${article.category}</span>
+                        <span class="text-xs text-slate-400 ml-auto">${date}</span>
+                    </div>
+                    <h3 class="text-lg mb-2 leading-tight group-hover:text-blue-600 transition-colors ${isRead ? 'text-slate-600 font-normal' : 'text-slate-800 font-bold'}">
+                        <a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${article.title}</a>
+                    </h3>
+                    <p class="text-slate-500 text-sm line-clamp-3 mb-4 flex-1">
+                        ${textContent.substring(0, 150)}${textContent.length > 150 ? '...' : ''}
+                    </p>
+                    <a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')" class="mt-auto inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
+                        Lire l'article <i data-lucide="arrow-right" class="w-4 h-4 ml-1"></i>
+                    </a>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+        lucide.createIcons();
+        document.getElementById('mainScroll').scrollTop = 0;
+    },
+
+    filterArticles(filterUrl) {
+        this.state.filter = filterUrl;
+        this.renderFeedList(); 
+        this.renderArticles();
+        if(window.innerWidth < 768) this.toggleSidebar();
+    },
+
+    async addFeed() {
+        const input = document.getElementById('newFeedUrl');
+        const titleInput = document.getElementById('newFeedTitle'); 
+        const select = document.getElementById('categorySelect');
+        const customInput = document.getElementById('customCategoryInput');
+        
+        let url = input.value.trim();
+        let category = 'Général';
+
+        if (url && !/^https?:\/\//i.test(url)) {
+            url = 'https://' + url;
+        }
+
+        if (!select.classList.contains('hidden')) {
+            category = select.value;
+            if(category === '__NEW__') return;
+        } else {
+            category = customInput.value.trim() || 'Général';
+        }
+        
+        if (!url) return;
+        
+        if (url.match(/^(http:\/\/)?(localhost|127\.0\.0\.1|file:)/i)) {
+            this.showToast('Erreur : Impossible d\'accéder aux fichiers locaux.', 'error');
+            return;
+        }
+        
+        if (this.state.feeds.some(f => f.url === url)) {
+            this.showToast('Ce flux existe déjà', 'error');
+            return;
+        }
+
+        const btn = document.querySelector('#addModal button.bg-blue-600');
+        const originalText = btn.innerText;
+        btn.innerText = '...';
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(this.API_BASE + encodeURIComponent(url));
+            const data = await res.json();
+            
+            if (data.status === 'ok') {
+                const userTitle = titleInput.value.trim();
+                
+                this.state.feeds.push({
+                    url: url,
+                    title: userTitle || data.feed.title || 'Nouveau flux',
+                    category: category
+                });
+                this.saveFeeds();
+                this.renderFeedList();
+                this.fetchAllFeeds();
+                this.closeModal();
+                this.showToast('Flux ajouté avec succès');
+                
+                input.value = '';
+                titleInput.value = ''; 
+                this.resetCategorySelection();
+            } else {
+                throw new Error('Flux invalide');
+            }
+        } catch (e) {
+            this.showToast('Erreur lors de l\'ajout du flux.', 'error');
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    },
+
+    openFinderModal() {
+        const modal = document.getElementById('finderModal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('finderModalContent').classList.remove('scale-95');
+        }, 10);
+        document.getElementById('finderInput').focus();
+    },
+
+    closeFinderModal() {
+        const modal = document.getElementById('finderModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('finderModalContent').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            document.getElementById('finderResults').classList.add('hidden');
+            document.getElementById('finderInput').value = '';
+            this.state.foundFeed = null;
+        }, 300);
+    },
+
+    openScannerModal() {
+        const modal = document.getElementById('scannerModal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('scannerModalContent').classList.remove('scale-95');
+        }, 10);
+        document.getElementById('scannerInput').focus();
+        this.updateCategoriesUI(); 
+    },
+
+    closeScannerModal() {
+        const modal = document.getElementById('scannerModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('scannerModalContent').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            document.getElementById('scannerResults').classList.add('hidden');
+            document.getElementById('scannerInput').value = '';
+            this.state.scannedFeed = null;
+            this.resetScannerCategory();
+        }, 300);
+    },
+
+    async scanSite() {
+        let urlInput = document.getElementById('scannerInput').value.trim();
+        document.getElementById('scannerFeedTitle').value = '';
+
+        if (!urlInput) return;
+        if (!/^https?:\/\//i.test(urlInput)) urlInput = 'https://' + urlInput;
+
+        const btn = document.getElementById('scanBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>';
+        btn.disabled = true;
+
+        let feedUrl = null;
+        let pageTitle = 'Flux trouvé';
+
+        try {
+            let htmlContent = null;
+            const strategies = [
+                async (url) => {
+                    const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
+                    if (!res.ok) throw new Error('Proxy 1 failed');
+                    const data = await res.json();
+                    return data.contents;
+                },
+                async (url) => {
+                    const res = await fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`);
+                    if (!res.ok) throw new Error('Proxy 2 failed');
+                    return await res.text();
+                }
+            ];
+
+            for (const strategy of strategies) {
+                try {
+                    htmlContent = await strategy(urlInput);
+                    if (htmlContent) break;
+                } catch (e) { console.warn('Proxy failed', e); }
+            }
+
+            if (htmlContent) {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlContent, "text/html");
+                pageTitle = doc.title || 'Flux trouvé';
+                const links = doc.querySelectorAll('link[type="application/rss+xml"], link[type="application/atom+xml"]');
+                if (links.length > 0) {
+                    feedUrl = links[0].getAttribute('href');
+                    if (feedUrl && !feedUrl.startsWith('http')) {
+                        const u = new URL(urlInput);
+                        feedUrl = feedUrl.startsWith('/') ? u.origin + feedUrl : u.origin + '/' + feedUrl;
+                    }
+                }
+            }
+
+            if (!feedUrl) {
+                const commonPaths = ['/feed', '/rss', '/rss.xml', '/atom.xml'];
+                for (const path of commonPaths) {
+                    const tryUrl = urlInput + path;
+                    try {
+                        const res = await fetch(this.API_BASE + encodeURIComponent(tryUrl));
+                        const data = await res.json();
+                        if (data.status === 'ok') {
+                            feedUrl = tryUrl;
+                            pageTitle = data.feed.title || pageTitle;
+                            break;
+                        }
+                    } catch (e) { }
+                }
+            }
+
+            if (!feedUrl) {
+                throw new Error('Aucun flux détecté automatiquement.');
+            }
+
+            this.state.scannedFeed = {
+                url: feedUrl,
+                title: pageTitle,
+            };
+            
+            document.getElementById('scannerResultTitle').innerText = this.state.scannedFeed.title;
+            document.getElementById('scannerResultUrl').innerText = this.state.scannedFeed.url;
+            document.getElementById('scannerResults').classList.remove('hidden');
+            
+            this.updateCategoriesUI();
+
+        } catch (e) {
+            this.showToast(e.message || 'Erreur lors du scan.', 'error');
+            console.error(e);
+        } finally {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    },
+
+    addScannedFeed() {
+        if (!this.state.scannedFeed) return;
+
+        const newFeed = this.state.scannedFeed;
+        
+        const titleInput = document.getElementById('scannerFeedTitle');
+        const userTitle = titleInput.value.trim();
+        if (userTitle) {
+            newFeed.title = userTitle;
+        }
+        
+        const select = document.getElementById('scannerCategorySelect');
+        const customInput = document.getElementById('scannerCustomCategory');
+        let category = 'Général';
+
+        if (!select.classList.contains('hidden')) {
+            category = select.value;
+            if(category === '__NEW__') return; 
+        } else {
+            category = customInput.value.trim() || 'Général';
+        }
+        
+        newFeed.category = category;
+
+        if (this.state.feeds.some(f => f.url === newFeed.url)) {
+            this.showToast('Ce flux existe déjà.', 'error');
+            return;
+        }
+
+        this.state.feeds.push(newFeed);
+        this.saveFeeds();
+        this.renderFeedList();
+        this.fetchAllFeeds();
+        
+        titleInput.value = '';
+        
+        this.closeScannerModal();
+        this.showToast('Flux ajouté avec succès !');
+    },
+
+    async findFeeds() {
+        const query = document.getElementById('finderInput').value.trim();
+        if (!query) return;
+
+        const googleNewsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=fr&gl=FR&ceid=FR:fr`;
+
+        try {
+            const res = await fetch(this.API_BASE + encodeURIComponent(googleNewsUrl));
+            const data = await res.json();
+
+            if (data.status === 'ok') {
+                this.state.foundFeed = {
+                    url: googleNewsUrl,
+                    title: data.feed.title || `Actualités : ${query}`,
+                    category: 'Actualités'
+                };
+                
+                document.getElementById('finderResultTitle').innerText = this.state.foundFeed.title;
+                document.getElementById('finderResultUrl').innerText = "Source : Google News (Généré dynamiquement)";
+                document.getElementById('finderResults').classList.remove('hidden');
+            } else {
+                this.showToast('Aucun flux trouvé pour ce sujet.', 'error');
+            }
+        } catch (e) {
+            this.showToast('Erreur lors de la recherche.', 'error');
+        }
+    },
+
+    addFoundFeed() {
+        if (!this.state.foundFeed) return;
+
+        const newFeed = this.state.foundFeed;
+
+        if (this.state.feeds.some(f => f.url === newFeed.url)) {
+            this.showToast('Ce flux existe déjà.', 'error');
+            return;
+        }
+
+        this.state.feeds.push(newFeed);
+        this.saveFeeds();
+        this.renderFeedList();
+        this.fetchAllFeeds();
+        this.closeFinderModal();
+        this.showToast('Flux ajouté avec succès !');
+    },
+
+    openInfoModal() {
+        const modal = document.getElementById('infoModal');
+        modal.classList.remove('hidden');
+        setTimeout(() => { modal.classList.remove('opacity-0'); document.getElementById('infoModalContent').classList.remove('scale-95'); }, 10);
+    },
+    closeInfoModal() {
+        const modal = document.getElementById('infoModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('infoModalContent').classList.add('scale-95');
+        setTimeout(() => { modal.classList.add('hidden'); }, 300);
+    },
+
+    requestDeleteFeed(index) {
+        this.state.feedToDeleteIndex = index;
+        const modal = document.getElementById('deleteModal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('deleteModalContent').classList.remove('scale-95');
+        }, 10);
+    },
+
+    confirmDelete() {
+        const index = this.state.feedToDeleteIndex;
+        if (index === null || index < 0 || index >= this.state.feeds.length) {
+            this.closeDeleteModal();
+            return;
+        }
+        const removedUrl = this.state.feeds[index].url;
+        this.state.feeds.splice(index, 1);
+        this.saveFeeds();
+        if (this.state.filter === removedUrl) this.state.filter = 'all';
+        this.renderFeedList();
+        this.fetchAllFeeds();
+        this.showToast('Flux supprimé');
+        this.closeDeleteModal();
+    },
+
+    closeDeleteModal() {
+        const modal = document.getElementById('deleteModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('deleteModalContent').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            this.state.feedToDeleteIndex = null;
+        }, 300);
+    },
+
+    openRenameModal(categoryName) {
+        this.state.categoryToRename = categoryName;
+        const modal = document.getElementById('renameModal');
+        const input = document.getElementById('renameInput');
+        
+        input.value = categoryName; 
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('renameModalContent').classList.remove('scale-95');
+        }, 10);
+        input.focus();
+        input.select(); 
+    },
+
+    confirmRename() {
+        const newName = document.getElementById('renameInput').value.trim();
+        const oldName = this.state.categoryToRename;
+
+        if (!newName) return; 
+        if (newName === oldName) {
+            this.closeRenameModal();
+            return;
+        }
+
+        let count = 0;
+        this.state.feeds.forEach(feed => {
+            if (feed.category === oldName) {
+                feed.category = newName;
+                count++;
+            }
+        });
+
+        if (count > 0) {
+            this.saveFeeds();
+            this.state.articles.forEach(article => {
+                if (article.category === oldName) {
+                    article.category = newName;
+                }
+            });
+            
+            this.renderFeedList();
+            this.renderArticles(); 
+            this.showToast('Dossier renommé');
+        }
+
+        this.closeRenameModal();
+    },
+
+    closeRenameModal() {
+        const modal = document.getElementById('renameModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('renameModalContent').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            this.state.categoryToRename = null;
+        }, 300);
+    },
+
+    openRenameFeedModal(index) {
+        this.state.feedToRenameIndex = index;
+        const modal = document.getElementById('renameFeedModal');
+        const input = document.getElementById('renameFeedInput');
+        
+        input.value = this.state.feeds[index].title;
+        
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('renameFeedModalContent').classList.remove('scale-95');
+        }, 10);
+        input.focus();
+        input.select();
+    },
+
+    confirmFeedRename() {
+        const index = this.state.feedToRenameIndex;
+        const newTitle = document.getElementById('renameFeedInput').value.trim();
+        
+        if (!newTitle) return;
+        
+        this.state.feeds[index].title = newTitle;
+        this.saveFeeds();
+        this.renderFeedList();
+        
+        if (this.state.filter === this.state.feeds[index].url) {
+            document.getElementById('currentFeedTitle').innerText = newTitle;
+        }
+        
+        this.showToast('Flux renommé');
+        this.closeRenameFeedModal();
+    },
+
+    closeRenameFeedModal() {
+        const modal = document.getElementById('renameFeedModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('renameFeedModalContent').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            this.state.feedToRenameIndex = null;
+        }, 300);
+    },
+
+    openModal() {
+        const modal = document.getElementById('addModal');
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('modalContent').classList.remove('scale-95');
+        }, 10);
+        document.getElementById('newFeedUrl').focus();
+        this.updateCategoriesUI(); 
+    },
+
+    closeModal() {
+        const modal = document.getElementById('addModal');
+        modal.classList.add('opacity-0');
+        document.getElementById('modalContent').classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            this.resetCategorySelection(); 
+        }, 300);
+    },
+
+    toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+        if (sidebar.classList.contains('-translate-x-full')) {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+        } else {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+        }
+    },
+
+    dismissInstall() {
+        const banner = document.getElementById('installBanner');
+        banner.classList.add('translate-y-full');
+        setTimeout(() => banner.classList.add('hidden'), 300);
+    },
+    async installPWA() {
+        if (!deferredPrompt) return;
+        this.dismissInstall();
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log(`Réponse utilisateur: ${outcome}`);
+        deferredPrompt = null;
+    },
+
+    showToast(msg, type = 'success') {
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMsg');
+        toast.className = `fixed bottom-6 right-6 px-6 py-3 rounded-lg shadow-lg transform transition-transform duration-300 z-50 flex items-center gap-3 font-medium text-sm ${type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-800 text-white'}`;
+        toastMsg.innerText = msg;
+        toast.classList.remove('translate-y-20');
+        setTimeout(() => { toast.classList.add('translate-y-20'); }, 3000);
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    app.init();
+});

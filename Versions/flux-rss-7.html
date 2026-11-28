@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Agrégateur de Flux RSS</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="RSS Reader">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Favicon temporaire pour PWA -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icônes Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        /* Animation de chargement */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Scrollbar masquée pour aspect app mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Flou de sécurité */
+        .blur-security {
+            filter: blur(8px);
+            pointer-events: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden relative">
+
+    <!-- Écran de verrouillage (NOUVEAU) -->
+    <div id="lockScreen" class="absolute inset-0 z-[100] bg-slate-900/95 flex flex-col items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-xs text-center">
+            <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i data-lucide="lock" class="w-8 h-8 text-blue-600"></i>
+            </div>
+            <h2 class="text-xl font-bold text-slate-800 mb-2">Application Verrouillée</h2>
+            <p class="text-sm text-slate-500 mb-6">Entrez votre code PIN pour accéder à vos flux.</p>
+            
+            <input type="password" id="pinInput" placeholder="Code PIN" 
+                class="w-full text-center text-2xl tracking-widest px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none mb-4"
+                maxlength="6" onkeydown="if(event.key === 'Enter') app.unlockApp()">
+            
+            <button onclick="app.unlockApp()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-colors">
+                Déverrouiller
+            </button>
+            <p id="pinError" class="text-red-500 text-xs mt-3 hidden">Code incorrect</p>
+        </div>
+    </div>
+
+    <!-- Conteneur principal (sera flouté si verrouillé) -->
+    <div id="appContainer" class="flex flex-col h-full w-full">
+        <!-- En-tête -->
+        <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 sm:px-6 shrink-0 z-10 shadow-sm safe-top">
+            <div class="flex items-center gap-2">
+                <i data-lucide="rss" class="text-blue-600 w-6 h-6"></i>
+                <h1 class="text-xl font-bold tracking-tight">RSS Reader</h1>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="app.toggleSidebar()" class="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+                    <i data-lucide="menu"></i>
+                </button>
+                
+                <!-- Boutons actions -->
+                <div class="flex gap-2">
+                    <button onclick="app.openInfoModal()" class="flex items-center justify-center p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="À propos">
+                        <i data-lucide="info" class="w-5 h-5"></i>
+                    </button>
+
+                    <button onclick="app.openFinderModal()" class="hidden sm:flex items-center gap-2 bg-purple-100 hover:bg-purple-200 text-purple-700 px-3 py-2 rounded-lg font-medium transition-colors text-xs">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i>
+                        <span>Sujet</span>
+                    </button>
+
+                    <button onclick="app.openScannerModal()" class="flex items-center gap-2 bg-teal-50 hover:bg-teal-100 text-teal-700 px-3 py-2 rounded-lg font-medium transition-colors text-xs" title="Trouver flux">
+                        <i data-lucide="radar" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Trouver</span>
+                    </button>
+
+                    <button onclick="app.openModal()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg font-medium transition-colors text-xs shadow-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Ajouter</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex flex-1 overflow-hidden relative">
+            <!-- Barre latérale (Liste des flux) -->
+            <aside id="sidebar" class="bg-white w-72 border-r border-slate-200 flex-col absolute inset-y-0 left-0 transform -translate-x-full md:relative md:translate-x-0 transition-transform duration-300 z-20 md:flex flex shadow-xl md:shadow-none">
+                <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Mes Dossiers</h2>
+                    <button onclick="app.toggleSidebar()" class="md:hidden text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                
+                <div id="feedList" class="flex-1 overflow-y-auto p-2 space-y-1 no-scrollbar">
+                    <!-- Les flux seront injectés ici -->
+                </div>
+
+                <!-- Module de Sécurité & Sauvegarde (MODIFIÉ) -->
+                <div class="p-4 border-t border-slate-200 bg-slate-50 safe-bottom space-y-4">
+                    
+                    <!-- Section Sécurité -->
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Sécurité</h3>
+                        <div id="securityControls">
+                            <!-- Injecté par JS selon l'état du PIN -->
+                        </div>
+                    </div>
+
+                    <!-- Section Données -->
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Données</h3>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="app.exportConfig()" class="flex-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 py-2 rounded text-xs font-medium transition-colors flex items-center justify-center gap-1 shadow-sm">
+                                <i data-lucide="download" class="w-3 h-3"></i> Exp.
+                            </button>
+                            <button onclick="document.getElementById('importFile').click()" class="flex-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 py-2 rounded text-xs font-medium transition-colors flex items-center justify-center gap-1 shadow-sm">
+                                <i data-lucide="upload" class="w-3 h-3"></i> Imp.
+                            </button>
+                            <input type="file" id="importFile" class="hidden" accept=".json" onchange="app.importConfig(this)">
+                        </div>
+                        <div id="storageStatus" class="text-[10px] text-center text-slate-400 mt-1"></div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Overlay mobile -->
+            <div id="overlay" onclick="app.toggleSidebar()" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden glass"></div>
+
+            <!-- Zone principale (Articles) -->
+            <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 scroll-smooth relative" id="mainScroll">
+                
+                <div id="header-area" class="mb-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
+                        <h2 id="currentFeedTitle" class="text-2xl sm:text-3xl font-bold text-slate-800">Tous les articles</h2>
+                        <!-- Bouton Actualiser -->
+                        <button onclick="app.fetchAllFeeds()" class="group flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:border-blue-300 hover:text-blue-600 transition-all shadow-sm">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 group-hover:rotate-180 transition-transform duration-500"></i>
+                            Actualiser
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <!-- Indicateur de progression -->
+                        <div id="loadingStatus" class="hidden w-3 h-3 rounded-full border-2 border-slate-300 border-t-blue-600 animate-spin"></div>
+                        <p class="text-slate-500 text-xs" id="lastUpdate"></p>
+                    </div>
+                </div>
+
+                <!-- Indicateur de chargement initial -->
+                <div id="loader" class="hidden flex justify-center items-center py-20">
+                    <div class="loader"></div>
+                </div>
+
+                <!-- Grille d'articles -->
+                <div id="articlesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 auto-rows-fr pb-10">
+                    <!-- Les articles seront injectés ici -->
+                </div>
+
+                <!-- État vide -->
+                <div id="emptyState" class="hidden flex flex-col items-center justify-center h-64 text-slate-400 mt-10">
+                    <i data-lucide="newspaper" class="w-16 h-16 mb-4 opacity-50"></i>
+                    <p class="text-lg">Aucun article à afficher.</p>
+                    <button onclick="app.fetchAllFeeds()" class="mt-4 text-blue-600 hover:underline text-sm">Rafraîchir maintenant</button>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modales (Ajout, Finder, Scanner, Delete, Rename, Info) -->
+    
+    <!-- Modal d'ajout (URL Directe) -->
+    <div id="addModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md transform scale-95 transition-transform duration-300" id="modalContent">
+            <div class="flex justify-between items-center p-5 border-b border-slate-100">
+                <h3 class="text-lg font-bold text-slate-800">Ajouter une source RSS</h3>
+                <button onclick="app.closeModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">URL du flux</label>
+                    <input type="url" id="newFeedUrl" placeholder="https://site.com/feed.xml" 
+                        class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Dossier</label>
+                    <div class="flex flex-col gap-2">
+                        <select id="categorySelect" onchange="app.handleCategoryChange(this.value)"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-blue-500">
+                        </select>
+                        <div id="newCategoryInputWrapper" class="hidden">
+                            <input type="text" id="customCategoryInput" placeholder="Nouveau dossier..." 
+                                class="w-full px-3 py-2 border border-blue-300 bg-blue-50 rounded-lg text-sm"
+                                onkeydown="if(event.key === 'Enter') app.addFeed()">
+                            <button onclick="app.resetCategorySelection()" class="text-xs text-blue-600 hover:underline mt-1 ml-1">&larr; Retour</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-5 bg-slate-50 rounded-b-xl flex justify-end gap-3">
+                <button onclick="app.closeModal()" class="px-4 py-2 text-slate-600 text-sm font-medium hover:bg-slate-200 rounded-lg">Annuler</button>
+                <button onclick="app.addFeed()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 shadow-sm">Ajouter</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Scanner -->
+    <div id="scannerModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform scale-95 transition-transform duration-300" id="scannerModalContent">
+            <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-teal-50 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="radar" class="text-teal-600 w-5 h-5"></i>
+                    <h3 class="text-lg font-bold text-teal-900">Trouver un flux RSS</h3>
+                </div>
+                <button onclick="app.closeScannerModal()" class="text-teal-400 hover:text-teal-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-sm text-slate-600">Entrez l'URL d'un site web pour détecter son flux.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="scannerInput" placeholder="Ex: lemonde.fr" 
+                        class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                        onkeydown="if(event.key === 'Enter') app.scanSite()">
+                    <button onclick="app.scanSite()" id="scanBtn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 rounded-lg"><i data-lucide="search" class="w-4 h-4"></i></button>
+                </div>
+                <div id="scannerResults" class="hidden mt-4 bg-teal-50 border border-teal-100 rounded-lg p-4">
+                    <div class="mb-3"><h4 id="scannerResultTitle" class="font-bold text-slate-800 truncate text-sm"></h4><p class="text-xs text-slate-500 truncate" id="scannerResultUrl"></p></div>
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold text-teal-800 mb-1">Dossier :</label>
+                        <select id="scannerCategorySelect" onchange="app.handleScannerCategoryChange(this.value)" class="w-full px-2 py-1.5 border border-teal-200 rounded text-sm bg-white"></select>
+                        <div id="scannerNewCategoryWrapper" class="hidden mt-2"><input type="text" id="scannerCustomCategory" placeholder="Nouveau dossier..." class="w-full px-2 py-1.5 border border-teal-200 rounded text-sm"><button onclick="app.resetScannerCategory()" class="text-xs text-teal-600 hover:underline mt-1">&larr; Retour</button></div>
+                    </div>
+                    <button onclick="app.addScannedFeed()" class="w-full bg-teal-600 text-white hover:bg-teal-700 py-2 rounded-lg text-sm font-medium">Ajouter ce flux</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Finder (Google News) -->
+    <div id="finderModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform scale-95 transition-transform duration-300" id="finderModalContent">
+            <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-purple-50 rounded-t-xl">
+                <div class="flex items-center gap-2"><i data-lucide="sparkles" class="text-purple-600 w-5 h-5"></i><h3 class="text-lg font-bold text-purple-900">Explorer Google Actualité</h3></div>
+                <button onclick="app.closeFinderModal()" class="text-purple-400 hover:text-purple-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-sm text-slate-600">Créez un flux sur mesure à partir d'un sujet.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="finderInput" placeholder="Sujet (ex: Espace, AI...)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-500" onkeydown="if(event.key === 'Enter') app.findFeeds()">
+                    <button onclick="app.findFeeds()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 rounded-lg"><i data-lucide="search" class="w-4 h-4"></i></button>
+                </div>
+                <div id="finderResults" class="hidden mt-4 p-4 border border-purple-100 bg-purple-50 rounded-lg flex items-center justify-between">
+                    <div class="flex-1 min-w-0 mr-3"><h4 id="finderResultTitle" class="font-bold text-slate-800 truncate text-sm"></h4><p class="text-xs text-slate-500">Source : Google News</p></div>
+                    <button onclick="app.addFoundFeed()" class="bg-white border border-purple-200 text-purple-700 hover:bg-purple-100 px-3 py-1.5 rounded text-xs font-bold">+ Ajouter</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal À propos -->
+    <div id="infoModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform scale-95 transition-transform duration-300" id="infoModalContent">
+            <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="info" class="text-slate-600 w-5 h-5"></i>
+                    <h3 class="text-lg font-bold text-slate-800">À propos</h3>
+                </div>
+                <button onclick="app.closeInfoModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[70vh] space-y-6">
+                
+                <!-- Présentation -->
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i> Présentation
+                    </h4>
+                    <p class="text-sm text-slate-600 leading-relaxed text-justify">
+                        Ce lecteur RSS est une <strong>Progressive Web App (PWA)</strong> conçue pour la rapidité et la confidentialité. Contrairement aux agrégateurs traditionnels, il fonctionne "sans serveur" (serverless) : l'application s'exécute entièrement dans votre navigateur.
+                        <br><br>
+                        Vos flux, vos dossiers et vos articles favoris sont stockés <strong>localement sur votre appareil</strong>. Aucune base de données centrale ne détient vos informations. Cela garantit que vos habitudes de lecture restent privées.
+                    </p>
+                </section>
+
+                <hr class="border-slate-100">
+
+                <!-- Mentions légales -->
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="shield" class="w-4 h-4 text-blue-600"></i> Confidentialité & Technique
+                    </h4>
+                    <ul class="text-xs text-slate-500 space-y-2 list-disc pl-4">
+                        <li><strong>Données :</strong> Aucune donnée personnelle n'est collectée, traquée ou revendue par cette application.</li>
+                        <li><strong>Cookies :</strong> L'application utilise le <code>LocalStorage</code> de votre navigateur pour fonctionner. Si vous effacez vos données de navigation, pensez à faire une sauvegarde (Export) au préalable.</li>
+                        <li><strong>Proxys :</strong> Pour contourner les restrictions techniques du web (CORS), l'application utilise des passerelles publiques (<em>rss2json, allorigins, codetabs</em>) pour récupérer les flux XML. Ces services ne voient que les requêtes techniques, pas votre identité.</li>
+                    </ul>
+                </section>
+
+                <hr class="border-slate-100">
+
+                <!-- Versions -->
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="git-branch" class="w-4 h-4 text-purple-600"></i> Versions
+                    </h4>
+                    <div class="space-y-3">
+                        <div class="flex gap-3">
+                            <span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.3</span>
+                            <div class="text-xs text-slate-600">
+                                <p class="font-semibold">Security Update</p>
+                                <p>Ajout du verrouillage par code PIN.</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.2</span>
+                            <div class="text-xs text-slate-600">
+                                <p class="font-semibold">Discovery Update</p>
+                                <p>Ajout de l'explorateur Google News et du scanner de site automatique.</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.1</span>
+                            <div class="text-xs text-slate-600">
+                                <p class="font-semibold">Offline & PWA</p>
+                                <p>Support du mode hors-ligne, cache local et installation sur mobile.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="text-center pt-4">
+                    <p class="text-[10px] text-slate-400">Développé avec passion pour le Web Ouvert.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Suppression -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-300 p-6 text-center" id="deleteModalContent">
+            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4"><i data-lucide="alert-triangle" class="text-red-600 w-6 h-6"></i></div>
+            <h3 class="text-lg font-bold text-slate-800 mb-2">Supprimer ?</h3>
+            <p class="text-slate-500 text-sm mb-6">Action irréversible.</p>
+            <div class="flex gap-3 justify-center">
+                <button onclick="app.closeDeleteModal()" class="px-4 py-2 text-slate-600 text-sm font-medium hover:bg-slate-100 rounded-lg">Annuler</button>
+                <button onclick="app.confirmDelete()" class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700">Supprimer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Renommage -->
+    <div id="renameModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform scale-95 transition-transform duration-300 p-6" id="renameModalContent">
+            <h3 class="text-lg font-bold text-slate-800 mb-4">Renommer le dossier</h3>
+            <input type="text" id="renameInput" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500" onkeydown="if(event.key === 'Enter') app.confirmRename()">
+            <div class="flex gap-3 justify-end mt-6">
+                <button onclick="app.closeRenameModal()" class="px-4 py-2 text-slate-600 text-sm font-medium hover:bg-slate-100 rounded-lg">Annuler</button>
+                <button onclick="app.confirmRename()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Valider</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 transition-transform duration-300 z-[100] flex items-center gap-3 text-sm font-medium">
+        <span id="toastMsg">Notification</span>
+    </div>
+
+    <script>
+        /**
+         * PWA & Logic
+         * - Injection dynamique du Manifest
+         * - Mode offline via localStorage (Cache articles)
+         * - Sécurité PIN
+         */
+        
+        // Injection Manifest PWA
+        const manifest = {
+            "name": "RSS Reader",
+            "short_name": "RSS",
+            "start_url": ".",
+            "display": "standalone",
+            "background_color": "#f8fafc",
+            "theme_color": "#ffffff",
+            "icons": [
+                {
+                    "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>",
+                    "sizes": "192x192",
+                    "type": "image/svg+xml"
+                },
+                {
+                    "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>",
+                    "sizes": "512x512",
+                    "type": "image/svg+xml"
+                }
+            ]
+        };
+        const stringManifest = JSON.stringify(manifest);
+        const blob = new Blob([stringManifest], {type: 'application/json'});
+        const manifestURL = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestURL;
+        document.head.appendChild(link);
+
+        const app = {
+            STORAGE_KEY: 'rss_feeds_v2', 
+            STORAGE_KEY_READ: 'rss_read_v1',
+            STORAGE_KEY_FAVS: 'rss_favs_v1',
+            STORAGE_KEY_CACHE: 'rss_articles_cache_v1',
+            STORAGE_KEY_PIN: 'rss_pin_code_v1', // Clé pour le PIN
+            API_BASE: 'https://api.rss2json.com/v1/api.json?rss_url=',
+            
+            state: {
+                feeds: [],
+                articles: [],
+                readArticles: new Set(),
+                favorites: [],
+                loading: false,
+                filter: 'all',
+                storageAvailable: true,
+                feedToDeleteIndex: null,
+                categoryToRename: null,
+                foundFeed: null,
+                scannedFeed: null,
+                isLocked: false // État de verrouillage
+            },
+
+            init() {
+                try {
+                    localStorage.setItem('test', 'test');
+                    localStorage.removeItem('test');
+                    this.state.storageAvailable = true;
+                    document.getElementById('storageStatus').innerText = "Sauvegarde locale activée";
+                } catch (e) {
+                    this.state.storageAvailable = false;
+                    document.getElementById('storageStatus').innerHTML = "<span class='text-orange-500'>⚠ Mode Session</span>";
+                }
+
+                // VÉRIFICATION SÉCURITÉ
+                this.checkLock();
+
+                // Charger flux
+                let saved = null;
+                if(this.state.storageAvailable) saved = localStorage.getItem(this.STORAGE_KEY);
+                if (saved) {
+                    this.state.feeds = JSON.parse(saved).map(f => ({ ...f, category: f.category || 'Général' }));
+                } else {
+                    this.state.feeds = [
+                        { url: 'https://www.lemonde.fr/rss/une.xml', title: 'Le Monde', category: 'Actualités' },
+                        { url: 'https://korben.info/feed', title: 'Korben', category: 'Tech' },
+                        { url: 'https://www.science-et-vie.com/feed', title: 'Science & Vie', category: 'Sciences' }
+                    ];
+                    this.saveFeeds();
+                }
+
+                // Charger data
+                if(this.state.storageAvailable) {
+                    const savedRead = localStorage.getItem(this.STORAGE_KEY_READ);
+                    if (savedRead) this.state.readArticles = new Set(JSON.parse(savedRead));
+                    
+                    const savedFavs = localStorage.getItem(this.STORAGE_KEY_FAVS);
+                    if (savedFavs) this.state.favorites = JSON.parse(savedFavs);
+
+                    // Charger cache offline
+                    const cachedArticles = localStorage.getItem(this.STORAGE_KEY_CACHE);
+                    if(cachedArticles) {
+                        this.state.articles = JSON.parse(cachedArticles);
+                        this.renderArticles();
+                        document.getElementById('pwaStatus').classList.remove('hidden');
+                        document.getElementById('lastUpdate').innerText = "Chargé depuis le cache";
+                    }
+                }
+
+                this.updateCategoriesUI();
+                this.renderFeedList();
+                this.updateSecurityUI(); // Afficher les contrôles de PIN
+                
+                // Si on a du réseau et PAS verrouillé, on rafraîchit.
+                // Si verrouillé, on attend le déverrouillage pour rafraichir (optionnel, ici on charge quand même en fond mais flouté)
+                if(navigator.onLine) {
+                    this.fetchAllFeeds();
+                }
+
+                lucide.createIcons();
+
+                // Listeners
+                window.addEventListener('online', () => this.showToast("Connexion rétablie"));
+                window.addEventListener('offline', () => this.showToast("Mode hors-ligne activé", "error"));
+
+                document.getElementById('addModal').addEventListener('click', (e) => { if (e.target.id === 'addModal') this.closeModal(); });
+                document.getElementById('finderModal').addEventListener('click', (e) => { if (e.target.id === 'finderModal') this.closeFinderModal(); });
+                document.getElementById('scannerModal').addEventListener('click', (e) => { if (e.target.id === 'scannerModal') this.closeScannerModal(); });
+                document.getElementById('infoModal').addEventListener('click', (e) => { if (e.target.id === 'infoModal') this.closeInfoModal(); });
+                document.getElementById('deleteModal').addEventListener('click', (e) => { if (e.target.id === 'deleteModal') this.closeDeleteModal(); });
+                document.getElementById('renameModal').addEventListener('click', (e) => { if (e.target.id === 'renameModal') this.closeRenameModal(); });
+            },
+
+            // --- SÉCURITÉ (PIN) ---
+            checkLock() {
+                if(!this.state.storageAvailable) return;
+                const pin = localStorage.getItem(this.STORAGE_KEY_PIN);
+                if (pin) {
+                    this.state.isLocked = true;
+                    document.getElementById('lockScreen').classList.remove('hidden');
+                    document.getElementById('appContainer').classList.add('blur-security');
+                    document.getElementById('pinInput').focus();
+                }
+            },
+
+            unlockApp() {
+                const input = document.getElementById('pinInput');
+                const error = document.getElementById('pinError');
+                const storedPin = localStorage.getItem(this.STORAGE_KEY_PIN);
+
+                if (input.value === storedPin) {
+                    this.state.isLocked = false;
+                    document.getElementById('lockScreen').classList.add('hidden');
+                    document.getElementById('appContainer').classList.remove('blur-security');
+                    input.value = '';
+                    error.classList.add('hidden');
+                } else {
+                    error.classList.remove('hidden');
+                    input.classList.add('border-red-500');
+                    setTimeout(() => input.classList.remove('border-red-500'), 500);
+                }
+            },
+
+            setPin() {
+                const newPin = prompt("Choisissez un code PIN (4-6 chiffres) :");
+                if (newPin && newPin.length >= 4) {
+                    localStorage.setItem(this.STORAGE_KEY_PIN, newPin);
+                    this.showToast("Application protégée");
+                    this.updateSecurityUI();
+                } else if(newPin) {
+                    alert("Le code doit faire au moins 4 caractères.");
+                }
+            },
+
+            removePin() {
+                if(confirm("Voulez-vous vraiment retirer la protection ?")) {
+                    localStorage.removeItem(this.STORAGE_KEY_PIN);
+                    this.showToast("Protection retirée");
+                    this.updateSecurityUI();
+                }
+            },
+
+            updateSecurityUI() {
+                const container = document.getElementById('securityControls');
+                const hasPin = localStorage.getItem(this.STORAGE_KEY_PIN);
+                
+                if (hasPin) {
+                    container.innerHTML = `
+                        <button onclick="app.removePin()" class="w-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2 rounded text-xs font-medium transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="unlock" class="w-3 h-3"></i> Retirer le PIN
+                        </button>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <button onclick="app.setPin()" class="w-full bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 py-2 rounded text-xs font-medium transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="lock" class="w-3 h-3"></i> Définir un code PIN
+                        </button>
+                    `;
+                }
+                lucide.createIcons();
+            },
+
+            // --- Fonctions de base (Sauvegarde) ---
+            saveFeeds() {
+                this.updateCategoriesUI();
+                if(this.state.storageAvailable) try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state.feeds)); } catch (e) {}
+            },
+            saveReadArticles() {
+                if(this.state.storageAvailable) try { localStorage.setItem(this.STORAGE_KEY_READ, JSON.stringify([...this.state.readArticles])); } catch (e) {}
+            },
+            saveFavorites() {
+                if(this.state.storageAvailable) try { localStorage.setItem(this.STORAGE_KEY_FAVS, JSON.stringify(this.state.favorites)); } catch (e) {}
+            },
+            saveCache() {
+                if(this.state.storageAvailable && this.state.articles.length > 0) {
+                    const toCache = this.state.articles.slice(0, 300);
+                    try { localStorage.setItem(this.STORAGE_KEY_CACHE, JSON.stringify(toCache)); } catch (e) {}
+                }
+            },
+
+            // --- Import/Export ---
+            exportConfig() {
+                const data = { feeds: this.state.feeds, favorites: this.state.favorites, readArticles: [...this.state.readArticles], timestamp: new Date().toISOString(), version: 1 };
+                const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = `rss_backup.json`;
+                document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+                this.showToast('Sauvegarde exportée !');
+            },
+            importConfig(input) {
+                const file = input.files[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data.feeds) { this.state.feeds = data.feeds; this.saveFeeds(); }
+                        if (data.favorites) { this.state.favorites = data.favorites; this.saveFavorites(); }
+                        if (data.readArticles) { this.state.readArticles = new Set(data.readArticles); this.saveReadArticles(); }
+                        this.updateCategoriesUI(); this.renderFeedList(); this.fetchAllFeeds();
+                        this.showToast('Restauré avec succès');
+                    } catch (err) { this.showToast('Fichier invalide', 'error'); }
+                };
+                reader.readAsText(file); input.value = '';
+            },
+
+            // --- Favoris ---
+            toggleFavorite(link) {
+                const index = this.state.favorites.findIndex(a => a.link === link);
+                if (index !== -1) { this.state.favorites.splice(index, 1); this.showToast('Retiré des favoris'); }
+                else { const article = this.state.articles.find(a => a.link === link); if (article) { this.state.favorites.push(article); this.showToast('Ajouté aux favoris'); } }
+                this.saveFavorites();
+                if (this.state.filter === 'favorites') app.renderArticles(); else this.updateFavoriteIcons();
+                this.renderFeedList();
+            },
+            isFavorite(link) { return this.state.favorites.some(a => a.link === link); },
+            updateFavoriteIcons() {
+                document.querySelectorAll('.fav-btn').forEach(btn => {
+                    const link = btn.getAttribute('data-link');
+                    const icon = btn.querySelector('svg') || btn.querySelector('i');
+                    if (!icon) return;
+                    if (this.isFavorite(link)) { icon.setAttribute('fill', 'currentColor'); icon.classList.add('text-yellow-400'); icon.classList.remove('text-slate-300'); }
+                    else { icon.setAttribute('fill', 'none'); icon.classList.remove('text-yellow-400'); icon.classList.add('text-slate-300'); }
+                });
+            },
+
+            // --- Catégories ---
+            getCategoryOptions() {
+                const categories = [...new Set(this.state.feeds.map(f => f.category))].sort();
+                return categories.map(c => `<option value="${c}">${c}</option>`).join('') + `<option value="__NEW__" class="font-bold text-blue-600">+ Créer...</option>`;
+            },
+            updateCategoriesUI() {
+                const html = this.getCategoryOptions();
+                const ms = document.getElementById('categorySelect'); if(ms) ms.innerHTML = html;
+                const ss = document.getElementById('scannerCategorySelect'); if(ss) ss.innerHTML = html;
+            },
+            handleCategoryChange(value) {
+                const w = document.getElementById('newCategoryInputWrapper');
+                const s = document.getElementById('categorySelect');
+                const i = document.getElementById('customCategoryInput');
+                if (value === '__NEW__') { s.classList.add('hidden'); w.classList.remove('hidden'); i.focus(); i.value = ''; }
+                else { s.classList.remove('hidden'); w.classList.add('hidden'); }
+            },
+            resetCategorySelection() {
+                document.getElementById('categorySelect').classList.remove('hidden');
+                document.getElementById('newCategoryInputWrapper').classList.add('hidden');
+                document.getElementById('categorySelect').value = document.getElementById('categorySelect').options[0].value;
+            },
+            handleScannerCategoryChange(value) {
+                const w = document.getElementById('scannerNewCategoryWrapper');
+                const s = document.getElementById('scannerCategorySelect');
+                const i = document.getElementById('scannerCustomCategory');
+                if (value === '__NEW__') { s.classList.add('hidden'); w.classList.remove('hidden'); i.focus(); i.value = ''; }
+                else { s.classList.remove('hidden'); w.classList.add('hidden'); }
+            },
+            resetScannerCategory() {
+                document.getElementById('scannerCategorySelect').classList.remove('hidden');
+                document.getElementById('scannerNewCategoryWrapper').classList.add('hidden');
+                document.getElementById('scannerCategorySelect').value = document.getElementById('scannerCategorySelect').options[0].value;
+            },
+
+            // --- Lecture ---
+            markAsRead(url) {
+                if (this.state.readArticles.has(url)) return;
+                this.state.readArticles.add(url); this.saveReadArticles();
+                document.querySelectorAll(`a[href="${url}"]`).forEach(link => { const c = link.closest('article'); if (c) this.applyReadStyles(c, true); });
+                this.renderFeedList();
+            },
+            applyReadStyles(card, isRead) {
+                const t = card.querySelector('h3');
+                if (isRead) { card.className = "bg-slate-200/80 rounded-xl border border-slate-300 overflow-hidden transition-all duration-300 flex flex-col h-full group relative opacity-60 grayscale"; if(t) { t.classList.remove('text-slate-800','font-bold'); t.classList.add('text-slate-600','font-normal'); } }
+                else { card.className = "bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col h-full group relative"; if(t) { t.classList.add('text-slate-800','font-bold'); t.classList.remove('text-slate-600','font-normal'); } }
+            },
+
+            // --- Chargement ---
+            async fetchAllFeeds() {
+                if (!navigator.onLine) {
+                    this.showToast("Pas de connexion Internet. Affichage du cache.", "error");
+                    return;
+                }
+
+                this.setLoading(true);
+                this.state.articles = []; 
+                document.getElementById('articlesGrid').innerHTML = '';
+                
+                const updateLabel = document.getElementById('lastUpdate');
+                const loadingStatus = document.getElementById('loadingStatus');
+                loadingStatus.classList.remove('hidden');
+
+                let failureCount = 0;
+
+                for (let i = 0; i < this.state.feeds.length; i++) {
+                    const feed = this.state.feeds[i];
+                    updateLabel.innerText = `Maj : ${feed.title}`;
+                    
+                    try {
+                        const res = await fetch(this.API_BASE + encodeURIComponent(feed.url));
+                        if (!res.ok) throw new Error('Network response was not ok');
+                        const data = await res.json();
+                        if(data.status === 'ok') {
+                            const items = data.items.map(item => ({
+                                ...item,
+                                sourceTitle: feed.title || data.feed.title,
+                                sourceUrl: feed.url,
+                                category: feed.category || 'Général',
+                                extractedImage: this.extractImage(item)
+                            }));
+                            this.state.articles.push(...items);
+                        } else { throw new Error('API Error'); }
+                    } catch (err) {
+                        console.warn(err);
+                        failureCount++;
+                    }
+                }
+
+                if (failureCount > 0 && this.state.feeds.length > 0) {
+                    this.showToast(`${failureCount} flux indisponibles`, 'error');
+                }
+
+                this.state.articles.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+                this.saveCache();
+
+                if (this.state.filter !== 'favorites') app.renderArticles(); else app.renderArticles();
+                this.renderFeedList();
+                this.setLoading(false);
+                loadingStatus.classList.add('hidden');
+                updateLabel.innerText = `À jour : ${new Date().toLocaleTimeString()}`;
+            },
+
+            extractImage(item) {
+                if (item.thumbnail) return item.thumbnail;
+                if (item.enclosure && item.enclosure.link) return item.enclosure.link;
+                const match = /<img.*?src="(.*?)"/.exec(item.description);
+                if (match) return match[1];
+                return null;
+            },
+
+            setLoading(isLoading) {
+                this.state.loading = isLoading;
+                const loader = document.getElementById('loader');
+                const grid = document.getElementById('articlesGrid');
+                if (isLoading) { loader.classList.remove('hidden'); grid.classList.add('opacity-50'); }
+                else { loader.classList.add('hidden'); grid.classList.remove('opacity-50'); }
+            },
+
+            renderFeedList() {
+                const list = document.getElementById('feedList');
+                list.innerHTML = '';
+                
+                const totalUnread = this.state.articles.filter(a => !this.state.readArticles.has(a.link)).length;
+                const allBtn = document.createElement('div');
+                allBtn.className = `cursor-pointer px-4 py-3 rounded-lg flex items-center justify-between group transition-colors mb-1 ${this.state.filter === 'all' ? 'bg-blue-50 text-blue-700' : 'hover:bg-slate-100 text-slate-600'}`;
+                allBtn.innerHTML = `<div class="flex items-center gap-3 font-medium text-sm"><i data-lucide="layers" class="w-4 h-4"></i><span>Tous les flux</span></div><span class="text-xs font-bold px-2 py-0.5 rounded-full shadow-sm transition-colors ${totalUnread > 0 ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-400"}">${totalUnread}</span>`;
+                allBtn.onclick = () => this.filterArticles('all');
+                list.appendChild(allBtn);
+
+                const favBtn = document.createElement('div');
+                favBtn.className = `cursor-pointer px-4 py-3 rounded-lg flex items-center justify-between group transition-colors mb-4 ${this.state.filter === 'favorites' ? 'bg-yellow-50 text-yellow-700' : 'hover:bg-slate-100 text-slate-600'}`;
+                favBtn.innerHTML = `<div class="flex items-center gap-3 font-medium text-sm"><i data-lucide="star" class="w-4 h-4 ${this.state.filter === 'favorites' ? 'fill-current' : ''}"></i><span>Favoris</span></div><span class="text-xs font-bold px-2 py-0.5 rounded-full shadow-sm bg-slate-100 text-slate-400">${this.state.favorites.length}</span>`;
+                favBtn.onclick = () => this.filterArticles('favorites');
+                list.appendChild(favBtn);
+
+                const grouped = this.state.feeds.reduce((acc, feed) => { const c = feed.category || 'Général'; if (!acc[c]) acc[c] = []; acc[c].push(feed); return acc; }, {});
+                Object.keys(grouped).sort().forEach(category => {
+                    const catHeader = document.createElement('div');
+                    catHeader.className = "px-4 py-2 mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between group/header";
+                    let renameBtn = '';
+                    if (category !== 'Général') {
+                        const safeCat = category.replace(/'/g, "\\'");
+                        renameBtn = `<button onclick="app.openRenameModal('${safeCat}')" class="opacity-0 group-hover/header:opacity-100 p-1 hover:bg-slate-200 rounded transition-opacity"><i data-lucide="edit-2" class="w-3 h-3 text-slate-500"></i></button>`;
+                    }
+                    catHeader.innerHTML = `<div class="flex items-center gap-2"><i data-lucide="folder" class="w-3 h-3"></i> ${category}</div>${renameBtn}`;
+                    list.appendChild(catHeader);
+
+                    grouped[category].forEach((feed) => {
+                        const originalIndex = this.state.feeds.indexOf(feed);
+                        const el = document.createElement('div');
+                        const isActive = this.state.filter === feed.url;
+                        const feedArticles = this.state.articles.filter(a => a.sourceUrl === feed.url);
+                        const feedUnread = feedArticles.filter(a => !this.state.readArticles.has(a.link)).length;
+                        el.className = `cursor-pointer px-4 py-2.5 mx-2 rounded-md flex items-center justify-between group transition-colors ${isActive ? 'bg-white border border-blue-100 shadow-sm' : 'hover:bg-slate-100 border border-transparent text-slate-600'}`;
+                        el.innerHTML = `<div class="flex items-center gap-3 overflow-hidden flex-1" onclick="app.filterArticles('${feed.url}')"><img src="https://www.google.com/s2/favicons?domain=${new URL(feed.url).hostname}" alt="" class="w-4 h-4 opacity-70"><span class="text-sm font-medium truncate ${isActive ? 'text-blue-700' : ''}">${feed.title}</span></div><div class="flex items-center gap-2">${feedUnread > 0 ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full min-w-[1.2rem] text-center">${feedUnread}</span>` : ''}<button onclick="app.requestDeleteFeed(${originalIndex})" class="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 hover:text-red-600 rounded"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>`;
+                        list.appendChild(el);
+                    });
+                });
+                lucide.createIcons();
+            },
+
+            renderArticles() {
+                const grid = document.getElementById('articlesGrid');
+                const empty = document.getElementById('emptyState');
+                grid.innerHTML = '';
+                
+                let filtered = [];
+                if (this.state.filter === 'favorites') { filtered = this.state.favorites.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)); document.getElementById('currentFeedTitle').innerText = 'Mes Favoris'; }
+                else if (this.state.filter === 'all') { filtered = this.state.articles; document.getElementById('currentFeedTitle').innerText = 'Tous les articles'; }
+                else { filtered = this.state.articles.filter(a => a.sourceUrl === this.state.filter); const feed = this.state.feeds.find(f => f.url === this.state.filter); document.getElementById('currentFeedTitle').innerText = feed ? feed.title : 'Flux'; }
+
+                if (filtered.length === 0 && !this.state.loading) { empty.classList.remove('hidden'); return; }
+                empty.classList.add('hidden');
+
+                filtered.forEach(article => {
+                    const date = new Date(article.pubDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' });
+                    const isRead = this.state.readArticles.has(article.link);
+                    const isFav = this.isFavorite(article.link);
+                    const tempDiv = document.createElement("div"); tempDiv.innerHTML = article.description;
+                    const textContent = tempDiv.textContent || tempDiv.innerText || "";
+                    const card = document.createElement('article');
+                    this.applyReadStyles(card, isRead);
+                    
+                    let imageHtml = '';
+                    if (article.extractedImage) imageHtml = `<div class="h-48 overflow-hidden bg-slate-100 relative"><img src="${article.extractedImage}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.display='none'"></div>`;
+                    
+                    const safeLink = article.link.replace(/'/g, "\\'");
+                    card.innerHTML = `${imageHtml}<div class="absolute top-3 right-3 z-10"><button onclick="event.stopPropagation(); app.toggleFavorite('${safeLink}')" class="fav-btn p-2 rounded-full bg-white/90 shadow-sm hover:bg-white transition-colors border border-slate-100"><i data-lucide="star" class="w-4 h-4 ${isFav ? 'text-yellow-400' : 'text-slate-300'}" ${isFav ? 'fill="currentColor"' : 'fill="none"'}></i></button></div><div class="p-5 flex flex-col flex-1"><div class="flex items-center gap-2 mb-3"><span class="bg-blue-50 text-blue-700 text-xs font-bold px-2 py-1 rounded border border-blue-100 truncate max-w-[150px]">${article.sourceTitle}</span><span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">${article.category}</span><span class="text-xs text-slate-400 ml-auto">${date}</span></div><h3 class="text-lg mb-2 leading-tight group-hover:text-blue-600 transition-colors ${isRead ? 'text-slate-600 font-normal' : 'text-slate-800 font-bold'}"><a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${article.title}</a></h3><p class="text-slate-500 text-sm line-clamp-3 mb-4 flex-1">${textContent.substring(0, 150)}${textContent.length > 150 ? '...' : ''}</p><a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')" class="mt-auto inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">Lire l'article <i data-lucide="arrow-right" class="w-4 h-4 ml-1"></i></a></div>`;
+                    grid.appendChild(card);
+                });
+                lucide.createIcons();
+                document.getElementById('mainScroll').scrollTop = 0;
+            },
+
+            filterArticles(filterUrl) {
+                this.state.filter = filterUrl;
+                this.renderFeedList(); app.renderArticles();
+                if(window.innerWidth < 768) this.toggleSidebar();
+            },
+
+            async addFeed() {
+                const url = document.getElementById('newFeedUrl').value.trim();
+                if (!url) return;
+                let category = 'Général';
+                const s = document.getElementById('categorySelect');
+                if (!s.classList.contains('hidden')) { category = s.value; if(category === '__NEW__') return; }
+                else { category = document.getElementById('customCategoryInput').value.trim() || 'Général'; }
+                
+                const finalUrl = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+                if (this.state.feeds.some(f => f.url === finalUrl)) { this.showToast('Existe déjà', 'error'); return; }
+
+                const btn = document.querySelector('#addModal button.bg-blue-600');
+                const t = btn.innerText; btn.innerText = '...'; btn.disabled = true;
+
+                try {
+                    const res = await fetch(this.API_BASE + encodeURIComponent(finalUrl));
+                    const data = await res.json();
+                    if (data.status === 'ok') {
+                        this.state.feeds.push({ url: finalUrl, title: data.feed.title || 'Flux', category: category });
+                        this.saveFeeds(); this.fetchAllFeeds(); this.closeModal(); this.showToast('Flux ajouté');
+                        document.getElementById('newFeedUrl').value = ''; this.resetCategorySelection();
+                    } else throw new Error('Invalide');
+                } catch (e) { this.showToast('Erreur ajout', 'error'); } 
+                finally { btn.innerText = t; btn.disabled = false; }
+            },
+
+            openFinderModal() { document.getElementById('finderModal').classList.remove('hidden'); setTimeout(()=>document.getElementById('finderModalContent').classList.remove('scale-95'),10); document.getElementById('finderInput').focus(); },
+            closeFinderModal() { document.getElementById('finderModal').classList.add('opacity-0'); document.getElementById('finderModalContent').classList.add('scale-95'); setTimeout(()=>{document.getElementById('finderModal').classList.add('hidden'); document.getElementById('finderModal').classList.remove('opacity-0'); document.getElementById('finderResults').classList.add('hidden');},300); },
+            async findFeeds() {
+                const q = document.getElementById('finderInput').value.trim(); if (!q) return;
+                const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=fr&gl=FR&ceid=FR:fr`;
+                try {
+                    const res = await fetch(this.API_BASE + encodeURIComponent(url));
+                    const data = await res.json();
+                    if (data.status === 'ok') {
+                        this.state.foundFeed = { url: url, title: data.feed.title, category: 'Actualités' };
+                        document.getElementById('finderResultTitle').innerText = data.feed.title;
+                        document.getElementById('finderResultUrl').innerText = "Source : Google News";
+                        document.getElementById('finderResults').classList.remove('hidden');
+                    } else this.showToast('Rien trouvé', 'error');
+                } catch (e) { this.showToast('Erreur recherche', 'error'); }
+            },
+            addFoundFeed() {
+                if (!this.state.foundFeed) return;
+                if (this.state.feeds.some(f => f.url === this.state.foundFeed.url)) { this.showToast('Déjà présent', 'error'); return; }
+                this.state.feeds.push(this.state.foundFeed); this.saveFeeds(); this.fetchAllFeeds(); this.closeFinderModal(); this.showToast('Ajouté');
+            },
+
+            openScannerModal() { document.getElementById('scannerModal').classList.remove('hidden'); setTimeout(()=>document.getElementById('scannerModalContent').classList.remove('scale-95'),10); document.getElementById('scannerInput').focus(); this.updateCategoriesUI(); },
+            closeScannerModal() { document.getElementById('scannerModal').classList.add('opacity-0'); document.getElementById('scannerModalContent').classList.add('scale-95'); setTimeout(()=>{document.getElementById('scannerModal').classList.add('hidden'); document.getElementById('scannerModal').classList.remove('opacity-0'); document.getElementById('scannerResults').classList.add('hidden'); this.resetScannerCategory();},300); },
+            
+            async scanSite() {
+                let url = document.getElementById('scannerInput').value.trim(); if (!url) return;
+                url = url.replace(/\/$/, ''); if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+                const btn = document.getElementById('scanBtn'); const t = btn.innerHTML; btn.innerHTML = '...'; btn.disabled = true;
+                
+                try {
+                    let html = null;
+                    try { const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`); if(r.ok) html = (await r.json()).contents; } catch(e){}
+                    if(!html) { const r = await fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`); if(r.ok) html = await r.text(); }
+                    
+                    if(!html) throw new Error('Impossible de scanner');
+
+                    const doc = new DOMParser().parseFromString(html, "text/html");
+                    const links = doc.querySelectorAll('link[type="application/rss+xml"], link[type="application/atom+xml"]');
+                    let feedUrl = null;
+                    let title = doc.title || 'Flux trouvé';
+
+                    if(links.length > 0) {
+                        feedUrl = links[0].getAttribute('href');
+                        if (feedUrl && !feedUrl.startsWith('http')) { const u = new URL(url); feedUrl = feedUrl.startsWith('/') ? u.origin + feedUrl : u.origin + '/' + feedUrl; }
+                    }
+                    
+                    if(!feedUrl) {
+                        const paths = ['/feed', '/rss', '/rss.xml', '/atom.xml'];
+                        for (const p of paths) {
+                            try {
+                                const r = await fetch(this.API_BASE + encodeURIComponent(url + p));
+                                const d = await r.json();
+                                if(d.status === 'ok') { feedUrl = url + p; if(d.feed.title) title = d.feed.title; break; }
+                            } catch(e){}
+                        }
+                    }
+
+                    if(!feedUrl) throw new Error('Aucun flux trouvé');
+
+                    this.state.scannedFeed = { url: feedUrl, title: title };
+                    document.getElementById('scannerResultTitle').innerText = title;
+                    document.getElementById('scannerResultUrl').innerText = feedUrl;
+                    document.getElementById('scannerResults').classList.remove('hidden');
+                    this.updateCategoriesUI();
+
+                } catch(e) { this.showToast(e.message, 'error'); }
+                finally { btn.innerHTML = t; btn.disabled = false; }
+            },
+            addScannedFeed() {
+                if (!this.state.scannedFeed) return;
+                let cat = 'Général';
+                const s = document.getElementById('scannerCategorySelect');
+                if (!s.classList.contains('hidden')) { cat = s.value; if(cat === '__NEW__') return; }
+                else { cat = document.getElementById('scannerCustomCategory').value.trim() || 'Général'; }
+                
+                this.state.scannedFeed.category = cat;
+                if (this.state.feeds.some(f => f.url === this.state.scannedFeed.url)) { this.showToast('Existe déjà', 'error'); return; }
+                this.state.feeds.push(this.state.scannedFeed); this.saveFeeds(); this.fetchAllFeeds(); this.closeScannerModal(); this.showToast('Flux ajouté');
+            },
+
+            // --- INFO MODAL LOGIC (NEW) ---
+            openInfoModal() {
+                const modal = document.getElementById('infoModal');
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    document.getElementById('infoModalContent').classList.remove('scale-95');
+                }, 10);
+            },
+            closeInfoModal() {
+                const modal = document.getElementById('infoModal');
+                modal.classList.add('opacity-0');
+                document.getElementById('infoModalContent').classList.add('scale-95');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
+            },
+
+            // Modales helpers
+            openModal() { document.getElementById('addModal').classList.remove('hidden'); setTimeout(()=>document.getElementById('modalContent').classList.remove('scale-95'),10); document.getElementById('newFeedUrl').focus(); this.updateCategoriesUI(); },
+            closeModal() { document.getElementById('addModal').classList.add('opacity-0'); document.getElementById('modalContent').classList.add('scale-95'); setTimeout(()=>{document.getElementById('addModal').classList.add('hidden'); document.getElementById('addModal').classList.remove('opacity-0'); this.resetCategorySelection();},300); },
+            requestDeleteFeed(i) { this.state.feedToDeleteIndex = i; document.getElementById('deleteModal').classList.remove('hidden'); setTimeout(()=>document.getElementById('deleteModalContent').classList.remove('scale-95'),10); },
+            closeDeleteModal() { document.getElementById('deleteModal').classList.add('opacity-0'); document.getElementById('deleteModalContent').classList.add('scale-95'); setTimeout(()=>{document.getElementById('deleteModal').classList.add('hidden'); document.getElementById('deleteModal').classList.remove('opacity-0');},300); },
+            confirmDelete() {
+                if (this.state.feedToDeleteIndex !== null) {
+                    const url = this.state.feeds[this.state.feedToDeleteIndex].url;
+                    this.state.feeds.splice(this.state.feedToDeleteIndex, 1);
+                    this.saveFeeds();
+                    if(this.state.filter === url) this.filterArticles('all'); else this.renderFeedList();
+                    this.closeDeleteModal();
+                    this.showToast('Supprimé');
+                }
+            },
+            openRenameModal(cat) { this.state.categoryToRename = cat; const m = document.getElementById('renameModal'); document.getElementById('renameInput').value = cat; m.classList.remove('hidden'); setTimeout(()=>document.getElementById('renameModalContent').classList.remove('scale-95'),10); },
+            closeRenameModal() { document.getElementById('renameModal').classList.add('opacity-0'); document.getElementById('renameModalContent').classList.add('scale-95'); setTimeout(()=>{document.getElementById('renameModal').classList.add('hidden'); document.getElementById('renameModal').classList.remove('opacity-0');},300); },
+            confirmRename() {
+                const old = this.state.categoryToRename;
+                const n = document.getElementById('renameInput').value.trim();
+                if (n && n !== old) {
+                    this.state.feeds.forEach(f => { if(f.category === old) f.category = n; });
+                    this.state.articles.forEach(a => { if(a.category === old) a.category = n; });
+                    this.saveFeeds(); this.renderFeedList(); app.renderArticles(); this.showToast('Renommé');
+                }
+                this.closeRenameModal();
+            },
+            
+            toggleSidebar() {
+                const s = document.getElementById('sidebar'); const o = document.getElementById('overlay');
+                if (s.classList.contains('-translate-x-full')) { s.classList.remove('-translate-x-full'); o.classList.remove('hidden'); }
+                else { s.classList.add('-translate-x-full'); o.classList.add('hidden'); }
+            },
+            showToast(msg, type='success') {
+                const t = document.getElementById('toast'); const m = document.getElementById('toastMsg');
+                t.className = `fixed bottom-6 right-6 px-6 py-3 rounded-lg shadow-lg transform transition-transform duration-300 z-[100] flex items-center gap-3 text-sm font-medium ${type==='error'?'bg-red-600':'bg-slate-800'} text-white`;
+                m.innerText = msg; t.classList.remove('translate-y-20'); setTimeout(()=>t.classList.add('translate-y-20'), 3000);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>

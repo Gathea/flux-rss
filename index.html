@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Agrégateur de Flux RSS</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="RSS Reader">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-6 shrink-0 z-10 shadow-sm">
+        <div class="flex items-center gap-2">
+            <i data-lucide="rss" class="text-blue-600 w-6 h-6"></i>
+            <h1 class="text-xl font-bold tracking-tight">RSS Reader</h1>
+        </div>
+        <div class="flex gap-2 sm:gap-3">
+            <button onclick="app.toggleSidebar()" class="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+                <i data-lucide="menu"></i>
+            </button>
+            
+            <button onclick="app.openInfoModal()" class="flex items-center justify-center p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="À propos">
+                <i data-lucide="info" class="w-5 h-5"></i>
+            </button>
+
+            <button onclick="app.openFinderModal()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Explorer Google Actualité</span>
+            </button>
+
+            <button onclick="app.openScannerModal()" class="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
+                <i data-lucide="radar" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Trouver un flux RSS</span>
+            </button>
+
+            <button onclick="app.openModal()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Ajouter un flux</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        <aside id="sidebar" class="bg-white w-72 border-r border-slate-200 flex-col absolute inset-y-0 left-0 transform -translate-x-full md:relative md:translate-x-0 transition-transform duration-300 z-20 md:flex flex">
+            <div class="p-4 border-b border-slate-100 bg-slate-50">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Mes Dossiers</h2>
+            </div>
+            
+            <div id="feedList" class="flex-1 overflow-y-auto p-2 space-y-1 no-scrollbar">
+                </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Sauvegarde</h3>
+                <div class="flex gap-2 mb-2">
+                    <button onclick="app.exportConfig()" class="flex-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 py-2 rounded text-xs font-medium transition-colors flex items-center justify-center gap-1 shadow-sm">
+                        <i data-lucide="download" class="w-3 h-3"></i> Exporter
+                    </button>
+                    <button onclick="document.getElementById('importFile').click()" class="flex-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 py-2 rounded text-xs font-medium transition-colors flex items-center justify-center gap-1 shadow-sm">
+                        <i data-lucide="upload" class="w-3 h-3"></i> Importer
+                    </button>
+                    <input type="file" id="importFile" class="hidden" accept=".json" onchange="app.importConfig(this)">
+                </div>
+                <div id="storageStatus" class="text-[10px] text-center text-slate-400 mt-1">
+                    </div>
+                <div id="pwaStatus" class="text-[10px] text-center text-blue-500 mt-1 hidden">
+                    Prêt pour hors-ligne
+                </div>
+            </div>
+        </aside>
+
+        <div id="overlay" onclick="app.toggleSidebar()" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden glass"></div>
+
+        <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 scroll-smooth relative" id="mainScroll">
+            
+            <div id="header-area" class="mb-8">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
+                    <h2 id="currentFeedTitle" class="text-3xl font-bold text-slate-800">Tous les articles</h2>
+                    <div class="flex gap-2">
+                        <button onclick="app.markAllAsRead()" class="group flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:border-green-300 hover:text-green-600 transition-all shadow-sm" title="Marquer les articles visibles comme lus">
+                            <i data-lucide="check-check" class="w-4 h-4"></i>
+                            Marquer tout lu
+                        </button>
+                        <button onclick="app.fetchAllFeeds()" class="group flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:border-blue-300 hover:text-blue-600 transition-all shadow-sm">
+                            <i data-lucide="refresh-cw" class="w-4 h-4 group-hover:rotate-180 transition-transform duration-500"></i>
+                            Actualiser
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                     <div id="loadingStatus" class="hidden w-4 h-4 rounded-full border-2 border-slate-300 border-t-blue-600 animate-spin"></div>
+                    <p class="text-slate-500 text-sm" id="lastUpdate"></p>
+                </div>
+            </div>
+
+            <div id="loader" class="hidden flex justify-center items-center py-20">
+                <div class="loader"></div>
+            </div>
+
+            <div id="articlesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
+                </div>
+
+            <div id="emptyState" class="hidden flex flex-col items-center justify-center h-full text-slate-400 mt-20">
+                <i data-lucide="newspaper" class="w-16 h-16 mb-4 opacity-50"></i>
+                <p class="text-lg">Aucun article à afficher.</p>
+                <button onclick="app.fetchAllFeeds()" class="mt-4 text-blue-600 hover:underline">Rafraîchir maintenant</button>
+            </div>
+        </main>
+    </div>
+
+    <div id="infoModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform scale-95 transition-transform duration-300" id="infoModalContent">
+            <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="info" class="text-slate-600 w-5 h-5"></i>
+                    <h3 class="text-lg font-bold text-slate-800">À propos</h3>
+                </div>
+                <button onclick="app.closeInfoModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[70vh] space-y-6">
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i> Présentation
+                    </h4>
+                    <p class="text-sm text-slate-600 leading-relaxed text-justify">
+                        Bienvenue sur votre lecteur RSS personnel. Cet outil léger et rapide vous permet de centraliser votre veille informationnelle sans algorithme opaque.
+                        <br><br>
+                        Conçu comme une <strong>Progressive Web App (PWA)</strong>, il fonctionne localement dans votre navigateur. Vous gardez le contrôle total de vos flux et de vos données.
+                    </p>
+                </section>
+                <hr class="border-slate-100">
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="shield" class="w-4 h-4 text-blue-600"></i> Confidentialité & Technique
+                    </h4>
+                    <ul class="text-xs text-slate-500 space-y-2 list-disc pl-4">
+                        <li><strong>Données :</strong> Aucune donnée personnelle n'est collectée ni envoyée à un serveur tiers. Vos flux et favoris sont stockés dans le <code>LocalStorage</code> de votre appareil.</li>
+                        <li><strong>Proxys :</strong> Pour lire les flux RSS de n'importe quel site (contournement CORS), l'application utilise des passerelles publiques anonymes (rss2json, allorigins).</li>
+                        <li><strong>Licence :</strong> Outil gratuit à usage personnel.</li>
+                    </ul>
+                </section>
+                <hr class="border-slate-100">
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="git-branch" class="w-4 h-4 text-purple-600"></i> Versions
+                    </h4>
+                    <div class="space-y-3">
+                        <div class="flex gap-3"><span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.3</span><div class="text-xs text-slate-600"><p class="font-semibold">Lecture Update</p><p>Ajout de la fonctionnalité "Marquer tout lu".</p></div></div>
+                        <div class="flex gap-3"><span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.2</span><div class="text-xs text-slate-600"><p class="font-semibold">Discovery Update</p><p>Intégration de l'explorateur Google News et du scanner automatique de flux.</p></div></div>
+                        <div class="flex gap-3"><span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.1</span><div class="text-xs text-slate-600"><p class="font-semibold">Backup & Export</p><p>Ajout des fonctionnalités d'import/export de la configuration.</p></div></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <div id="addModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 transform scale-95 transition-transform duration-300" id="modalContent">
+            <div class="flex justify-between items-center p-6 border-b border-slate-100">
+                <h3 class="text-lg font-bold text-slate-800">Ajouter une source RSS</h3>
+                <button onclick="app.closeModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-2">URL du flux RSS / Atom</label>
+                    <input type="url" id="newFeedUrl" placeholder="https://site.com/feed.xml" 
+                        class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow text-sm">
+                    <p class="text-xs text-slate-500 mt-2">Exemple: https://www.lemonde.fr/rss/une.xml</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Titre du flux (Optionnel)</label>
+                    <input type="text" id="newFeedTitle" placeholder="Ex: Le Monde - La Une" 
+                        class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Dossier / Catégorie</label>
+                    <div class="flex flex-col gap-2">
+                        <select id="categorySelect" onchange="app.handleCategoryChange(this.value)"
+                            class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow text-sm bg-white cursor-pointer">
+                            </select>
+                        
+                        <div id="newCategoryInputWrapper" class="hidden">
+                            <input type="text" id="customCategoryInput" placeholder="Nom du nouveau dossier..." 
+                                class="w-full px-4 py-3 border border-blue-300 bg-blue-50 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-shadow text-sm"
+                                onkeydown="if(event.key === 'Enter') app.addFeed()">
+                            <button onclick="app.resetCategorySelection()" class="text-xs text-blue-600 hover:underline mt-1 ml-1">
+                                &larr; Revenir à la liste
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-6 bg-slate-50 rounded-b-xl flex justify-end gap-3">
+                <button onclick="app.closeModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-200 rounded-lg transition-colors">Annuler</button>
+                <button onclick="app.addFeed()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Ajouter</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scannerModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 transform scale-95 transition-transform duration-300" id="scannerModalContent">
+            <div class="flex justify-between items-center p-6 border-b border-slate-100 bg-teal-50 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="radar" class="text-teal-600 w-5 h-5"></i>
+                    <h3 class="text-lg font-bold text-teal-900">Trouver un flux RSS</h3>
+                </div>
+                <button onclick="app.closeScannerModal()" class="text-teal-400 hover:text-teal-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-sm text-slate-600">Entrez l'URL d'un site web (ex: <code>lemonde.fr</code>) et l'outil tentera de détecter automatiquement le flux RSS caché dans la page.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="scannerInput" placeholder="Ex: www.futura-sciences.com" 
+                        class="flex-1 px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-shadow text-sm"
+                        onkeydown="if(event.key === 'Enter') app.scanSite()">
+                    <button onclick="app.scanSite()" id="scanBtn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 rounded-lg font-medium transition-colors min-w-[50px] flex items-center justify-center">
+                        <i data-lucide="search" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div id="scannerResults" class="hidden mt-4 bg-teal-50 border border-teal-100 rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="min-w-0">
+                            <h4 id="scannerResultTitle" class="font-bold text-slate-800 truncate">Flux trouvé !</h4>
+                            <p class="text-xs text-slate-500 truncate" id="scannerResultUrl">URL</p>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-xs font-semibold text-teal-800 mb-1">Titre du flux (Optionnel)</label>
+                        <input type="text" id="scannerFeedTitle" placeholder="Titre personnalisé..." 
+                            class="w-full px-3 py-2 border border-teal-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-xs font-semibold text-teal-800 mb-1">Dossier de destination :</label>
+                        <select id="scannerCategorySelect" onchange="app.handleScannerCategoryChange(this.value)"
+                            class="w-full px-3 py-2 border border-teal-200 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer">
+                            </select>
+                        <div id="scannerNewCategoryWrapper" class="hidden mt-2">
+                            <input type="text" id="scannerCustomCategory" placeholder="Nom du nouveau dossier..."
+                                class="w-full px-3 py-2 border border-teal-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <button onclick="app.resetScannerCategory()" class="text-xs text-teal-600 hover:underline mt-1">
+                                &larr; Revenir à la liste
+                            </button>
+                        </div>
+                    </div>
+                    <button onclick="app.addScannedFeed()" class="w-full bg-teal-600 text-white hover:bg-teal-700 py-2 rounded-lg font-medium transition-colors shadow-sm">
+                        Ajouter ce flux
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="finderModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 transform scale-95 transition-transform duration-300" id="finderModalContent">
+            <div class="flex justify-between items-center p-6 border-b border-slate-100 bg-purple-50 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sparkles" class="text-purple-600 w-5 h-5"></i>
+                    <h3 class="text-lg font-bold text-purple-900">Explorer Google Actualité</h3>
+                </div>
+                <button onclick="app.closeFinderModal()" class="text-purple-400 hover:text-purple-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-sm text-slate-600">Entrez un sujet (ex: "Jardinage", "Cryptomonnaie", "Cinéma") et l'assistant créera un flux d'actualités Google News sur mesure.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="finderInput" placeholder="Quel sujet vous intéresse ?" 
+                        class="flex-1 px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition-shadow text-sm"
+                        onkeydown="if(event.key === 'Enter') app.findFeeds()">
+                    <button onclick="app.findFeeds()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 rounded-lg font-medium transition-colors">
+                        <i data-lucide="search" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div id="finderResults" class="hidden mt-4 space-y-2">
+                    <div class="p-4 border border-purple-100 bg-purple-50 rounded-lg flex items-center justify-between">
+                        <div class="flex-1 min-w-0 mr-4">
+                            <h4 id="finderResultTitle" class="font-bold text-slate-800 truncate">Titre du flux</h4>
+                            <p class="text-xs text-slate-500 truncate" id="finderResultUrl">URL générée</p>
+                        </div>
+                        <button onclick="app.addFoundFeed()" class="shrink-0 bg-white border border-purple-200 text-purple-700 hover:bg-purple-100 px-3 py-1.5 rounded text-xs font-bold transition-colors">
+                            + Ajouter
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300" id="deleteModalContent">
+            <div class="p-6 text-center">
+                <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="alert-triangle" class="text-red-600 w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800 mb-2">Supprimer ce flux ?</h3>
+                <p class="text-slate-500 text-sm mb-6">Cette action est irréversible et retirera les articles associés.</p>
+                <div class="flex gap-3 justify-center">
+                    <button onclick="app.closeDeleteModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
+                    <button onclick="app.confirmDelete()" class="px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 shadow-md transition-all active:scale-95">Supprimer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="renameModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300" id="renameModalContent">
+            <div class="p-6">
+                <h3 class="text-lg font-bold text-slate-800 mb-4">Renommer le dossier</h3>
+                <input type="text" id="renameInput" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Nouveau nom..." onkeydown="if(event.key === 'Enter') app.confirmRename()">
+                <div class="flex gap-3 justify-end mt-6">
+                    <button onclick="app.closeRenameModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
+                    <button onclick="app.confirmRename()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Valider</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="renameFeedModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300" id="renameFeedModalContent">
+            <div class="p-6">
+                <h3 class="text-lg font-bold text-slate-800 mb-4">Renommer le flux</h3>
+                <input type="text" id="renameFeedInput" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Nouveau titre..." onkeydown="if(event.key === 'Enter') app.confirmFeedRename()">
+                <div class="flex gap-3 justify-end mt-6">
+                    <button onclick="app.closeRenameFeedModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
+                    <button onclick="app.confirmFeedRename()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Valider</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 transition-transform duration-300 z-50 flex items-center gap-3">
+        <span id="toastMsg">Notification</span>
+    </div>
+
+    <div id="installBanner" class="fixed bottom-0 left-0 right-0 bg-slate-900 text-white p-4 hidden z-[60] shadow-2xl border-t border-slate-700 transition-transform duration-300 translate-y-full">
+        <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <i data-lucide="download" class="w-6 h-6 text-white"></i>
+                </div>
+                <div class="text-center sm:text-left">
+                    <h3 class="font-bold text-sm">Installer l'application</h3>
+                    <p class="text-xs text-slate-400">Accédez à vos flux instantanément, même hors-ligne.</p>
+                </div>
+            </div>
+            <div class="flex gap-3 w-full sm:w-auto">
+                <button onclick="app.dismissInstall()" class="flex-1 sm:flex-none px-4 py-2 text-slate-400 hover:text-white text-sm font-medium transition-colors">Plus tard</button>
+                <button onclick="app.installPWA()" class="flex-1 sm:flex-none px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-lg transition-colors shadow-lg">Installer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
