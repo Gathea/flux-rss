@@ -139,14 +139,14 @@
         </main>
     </div>
 
-    <div id="infoModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform scale-95 transition-transform duration-300" id="infoModalContent">
+    <dialog id="infoModal" closedby="any" aria-labelledby="infoModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-lg border-0">
+        <div id="infoModalContent">
             <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50 rounded-t-xl">
                 <div class="flex items-center gap-2">
                     <i data-lucide="info" class="text-slate-600 w-5 h-5"></i>
-                    <h3 class="text-lg font-bold text-slate-800">À propos</h3>
+                    <h3 id="infoModalTitle" class="text-lg font-bold text-slate-800">À propos</h3>
                 </div>
-                <button onclick="app.closeInfoModal()" class="text-slate-400 hover:text-slate-600">
+                <button type="button" onclick="app.closeInfoModal()" class="text-slate-400 hover:text-slate-600" aria-label="Fermer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -194,20 +194,20 @@
                 </section>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div id="addModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 transform scale-95 transition-transform duration-300" id="modalContent">
+    <dialog id="addModal" closedby="any" aria-labelledby="addModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-md border-0">
+        <div id="modalContent">
             <div class="flex justify-between items-center p-6 border-b border-slate-100">
-                <h3 class="text-lg font-bold text-slate-800">Ajouter une source RSS</h3>
-                <button onclick="app.closeModal()" class="text-slate-400 hover:text-slate-600">
+                <h3 id="addModalTitle" class="text-lg font-bold text-slate-800">Ajouter une source RSS</h3>
+                <button type="button" onclick="app.closeModal()" class="text-slate-400 hover:text-slate-600" aria-label="Fermer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
             <div class="p-6 space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-2">URL du flux RSS / Atom</label>
-                    <input type="url" id="newFeedUrl" placeholder="https://site.com/feed.xml" 
+                    <input type="url" id="newFeedUrl" autofocus placeholder="https://site.com/feed.xml" 
                         class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow text-sm">
                     <p class="text-xs text-slate-500 mt-2">Exemple: https://www.lemonde.fr/rss/une.xml</p>
                 </div>
@@ -239,23 +239,23 @@
                 <button onclick="app.addFeed()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Ajouter</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div id="scannerModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 transform scale-95 transition-transform duration-300" id="scannerModalContent">
+    <dialog id="scannerModal" closedby="any" aria-labelledby="scannerModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-lg border-0">
+        <div id="scannerModalContent">
             <div class="flex justify-between items-center p-6 border-b border-slate-100 bg-teal-50 rounded-t-xl">
                 <div class="flex items-center gap-2">
                     <i data-lucide="radar" class="text-teal-600 w-5 h-5"></i>
-                    <h3 class="text-lg font-bold text-teal-900">Trouver un flux RSS</h3>
+                    <h3 id="scannerModalTitle" class="text-lg font-bold text-teal-900">Trouver un flux RSS</h3>
                 </div>
-                <button onclick="app.closeScannerModal()" class="text-teal-400 hover:text-teal-600">
+                <button type="button" onclick="app.closeScannerModal()" class="text-teal-400 hover:text-teal-600" aria-label="Fermer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
             <div class="p-6 space-y-4">
                 <p class="text-sm text-slate-600">Entrez l'URL d'un site web (ex: <code>lemonde.fr</code>) et l'outil tentera de détecter automatiquement le flux RSS caché dans la page.</p>
                 <div class="flex gap-2">
-                    <input type="text" id="scannerInput" placeholder="Ex: www.futura-sciences.com" 
+                    <input type="text" id="scannerInput" autofocus placeholder="Ex: www.futura-sciences.com" 
                         class="flex-1 px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-shadow text-sm"
                         onkeydown="if(event.key === 'Enter') app.scanSite()">
                     <button onclick="app.scanSite()" id="scanBtn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 rounded-lg font-medium transition-colors min-w-[50px] flex items-center justify-center">
@@ -293,23 +293,23 @@
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div id="finderModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 transform scale-95 transition-transform duration-300" id="finderModalContent">
+    <dialog id="finderModal" closedby="any" aria-labelledby="finderModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-lg border-0">
+        <div id="finderModalContent">
             <div class="flex justify-between items-center p-6 border-b border-slate-100 bg-purple-50 rounded-t-xl">
                 <div class="flex items-center gap-2">
                     <i data-lucide="sparkles" class="text-purple-600 w-5 h-5"></i>
-                    <h3 class="text-lg font-bold text-purple-900">Explorer Google Actualité</h3>
+                    <h3 id="finderModalTitle" class="text-lg font-bold text-purple-900">Explorer Google Actualité</h3>
                 </div>
-                <button onclick="app.closeFinderModal()" class="text-purple-400 hover:text-purple-600">
+                <button type="button" onclick="app.closeFinderModal()" class="text-purple-400 hover:text-purple-600" aria-label="Fermer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
             <div class="p-6 space-y-4">
                 <p class="text-sm text-slate-600">Entrez un sujet (ex: "Jardinage", "Cryptomonnaie", "Cinéma") et l'assistant créera un flux d'actualités Google News sur mesure.</p>
                 <div class="flex gap-2">
-                    <input type="text" id="finderInput" placeholder="Quel sujet vous intéresse ?" 
+                    <input type="text" id="finderInput" autofocus placeholder="Quel sujet vous intéresse ?" 
                         class="flex-1 px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition-shadow text-sm"
                         onkeydown="if(event.key === 'Enter') app.findFeeds()">
                     <button onclick="app.findFeeds()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 rounded-lg font-medium transition-colors">
@@ -329,49 +329,49 @@
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div id="deleteModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300" id="deleteModalContent">
+    <dialog id="deleteModal" closedby="any" aria-labelledby="deleteModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-sm border-0">
+        <div id="deleteModalContent">
             <div class="p-6 text-center">
                 <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i data-lucide="alert-triangle" class="text-red-600 w-6 h-6"></i>
                 </div>
-                <h3 class="text-lg font-bold text-slate-800 mb-2">Supprimer ce flux ?</h3>
+                <h3 id="deleteModalTitle" class="text-lg font-bold text-slate-800 mb-2">Supprimer ce flux ?</h3>
                 <p class="text-slate-500 text-sm mb-6">Cette action est irréversible et retirera les articles associés.</p>
                 <div class="flex gap-3 justify-center">
-                    <button onclick="app.closeDeleteModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
-                    <button onclick="app.confirmDelete()" class="px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 shadow-md transition-all active:scale-95">Supprimer</button>
+                    <button type="button" autofocus onclick="app.closeDeleteModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
+                    <button type="button" onclick="app.confirmDelete()" class="px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 shadow-md transition-all active:scale-95">Supprimer</button>
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div id="renameModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300" id="renameModalContent">
+    <dialog id="renameModal" closedby="any" aria-labelledby="renameModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-sm border-0">
+        <div id="renameModalContent">
             <div class="p-6">
-                <h3 class="text-lg font-bold text-slate-800 mb-4">Renommer le dossier</h3>
-                <input type="text" id="renameInput" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Nouveau nom..." onkeydown="if(event.key === 'Enter') app.confirmRename()">
+                <h3 id="renameModalTitle" class="text-lg font-bold text-slate-800 mb-4">Renommer le dossier</h3>
+                <input type="text" id="renameInput" autofocus class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Nouveau nom..." onkeydown="if(event.key === 'Enter') app.confirmRename()">
                 <div class="flex gap-3 justify-end mt-6">
-                    <button onclick="app.closeRenameModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
-                    <button onclick="app.confirmRename()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Valider</button>
+                    <button type="button" onclick="app.closeRenameModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
+                    <button type="button" onclick="app.confirmRename()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Valider</button>
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div id="renameFeedModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300" id="renameFeedModalContent">
+    <dialog id="renameFeedModal" closedby="any" aria-labelledby="renameFeedModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-sm border-0">
+        <div id="renameFeedModalContent">
             <div class="p-6">
-                <h3 class="text-lg font-bold text-slate-800 mb-4">Renommer le flux</h3>
-                <input type="text" id="renameFeedInput" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Nouveau titre..." onkeydown="if(event.key === 'Enter') app.confirmFeedRename()">
+                <h3 id="renameFeedModalTitle" class="text-lg font-bold text-slate-800 mb-4">Renommer le flux</h3>
+                <input type="text" id="renameFeedInput" autofocus class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Nouveau titre..." onkeydown="if(event.key === 'Enter') app.confirmFeedRename()">
                 <div class="flex gap-3 justify-end mt-6">
-                    <button onclick="app.closeRenameFeedModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
-                    <button onclick="app.confirmFeedRename()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Valider</button>
+                    <button type="button" onclick="app.closeRenameFeedModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Annuler</button>
+                    <button type="button" onclick="app.confirmFeedRename()" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow-md transition-all active:scale-95">Valider</button>
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 transition-transform duration-300 z-50 flex items-center gap-3">
         <span id="toastMsg">Notification</span>
@@ -397,14 +397,14 @@
         </div>
     </div>
 
-    <div id="installGuideModal" class="fixed inset-0 z-[70] hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md transform scale-95 transition-transform duration-300" id="installGuideModalContent">
+    <dialog id="installGuideModal" closedby="any" aria-labelledby="installGuideModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-md border-0">
+        <div id="installGuideModalContent">
             <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-blue-50 rounded-t-xl">
                 <div class="flex items-center gap-2">
                     <i data-lucide="smartphone" class="text-blue-600 w-5 h-5"></i>
-                    <h3 class="text-lg font-bold text-slate-800">Installer RSS Reader gratuitement</h3>
+                    <h3 id="installGuideModalTitle" class="text-lg font-bold text-slate-800">Installer RSS Reader gratuitement</h3>
                 </div>
-                <button onclick="app.closeInstallGuideModal()" class="text-slate-400 hover:text-slate-600">
+                <button type="button" onclick="app.closeInstallGuideModal()" class="text-slate-400 hover:text-slate-600" aria-label="Fermer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -423,11 +423,11 @@
                     <p class="text-xs">Cliquez sur l'icône d'installation dans la barre d'adresse (à droite) ou dans le menu du navigateur → <strong>« Installer RSS Reader »</strong>.</p>
                 </div>
                 <div class="pt-2 flex justify-end">
-                    <button onclick="app.closeInstallGuideModal()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Compris</button>
+                    <button type="button" autofocus onclick="app.closeInstallGuideModal()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Compris</button>
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <script src="script.js"></script>
 </body>

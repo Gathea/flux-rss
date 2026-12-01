@@ -110,17 +110,43 @@ const app = {
     },
 
     setupEventListeners() {
-        document.getElementById('addModal').addEventListener('click', (e) => { if (e.target.id === 'addModal') this.closeModal(); });
-        document.getElementById('finderModal').addEventListener('click', (e) => { if (e.target.id === 'finderModal') this.closeFinderModal(); });
-        document.getElementById('scannerModal').addEventListener('click', (e) => { if (e.target.id === 'scannerModal') this.closeScannerModal(); });
-        document.getElementById('deleteModal').addEventListener('click', (e) => { if (e.target.id === 'deleteModal') this.closeDeleteModal(); });
-        document.getElementById('renameModal').addEventListener('click', (e) => { if (e.target.id === 'renameModal') this.closeRenameModal(); });
-        document.getElementById('renameFeedModal').addEventListener('click', (e) => { if (e.target.id === 'renameFeedModal') this.closeRenameFeedModal(); });
-        document.getElementById('infoModal').addEventListener('click', (e) => { if (e.target.id === 'infoModal') this.closeInfoModal(); });
-        const installGuideModal = document.getElementById('installGuideModal');
-        if (installGuideModal) {
-            installGuideModal.addEventListener('click', (e) => { if (e.target.id === 'installGuideModal') this.closeInstallGuideModal(); });
+        // Fallback Safari pour <dialog closedby="any">
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (e, dialog) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+                let pressedOutside = false;
+                dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+                dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+            }
         }
+
+        // Nettoyage automatique d'état à la fermeture (Échap, clic extérieur ou bouton)
+        document.getElementById('addModal').addEventListener('close', () => {
+            this.resetCategorySelection();
+        });
+        document.getElementById('finderModal').addEventListener('close', () => {
+            document.getElementById('finderResults').classList.add('hidden');
+            document.getElementById('finderInput').value = '';
+            this.state.foundFeed = null;
+        });
+        document.getElementById('scannerModal').addEventListener('close', () => {
+            document.getElementById('scannerResults').classList.add('hidden');
+            document.getElementById('scannerInput').value = '';
+            this.state.scannedFeed = null;
+            this.resetScannerCategory();
+        });
+        document.getElementById('deleteModal').addEventListener('close', () => {
+            this.state.feedToDeleteIndex = null;
+        });
+        document.getElementById('renameModal').addEventListener('close', () => {
+            this.state.categoryToRename = null;
+        });
+        document.getElementById('renameFeedModal').addEventListener('close', () => {
+            this.state.feedToRenameIndex = null;
+        });
     },
 
     saveFeeds() {
@@ -877,48 +903,23 @@ const app = {
 
     openFinderModal() {
         const modal = document.getElementById('finderModal');
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('finderModalContent').classList.remove('scale-95');
-        }, 10);
-        document.getElementById('finderInput').focus();
+        if (!modal.open) modal.showModal();
     },
 
     closeFinderModal() {
         const modal = document.getElementById('finderModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('finderModalContent').classList.add('scale-95');
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            document.getElementById('finderResults').classList.add('hidden');
-            document.getElementById('finderInput').value = '';
-            this.state.foundFeed = null;
-        }, 300);
+        if (modal.open) modal.close();
     },
 
     openScannerModal() {
+        this.updateCategoriesUI();
         const modal = document.getElementById('scannerModal');
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('scannerModalContent').classList.remove('scale-95');
-        }, 10);
-        document.getElementById('scannerInput').focus();
-        this.updateCategoriesUI(); 
+        if (!modal.open) modal.showModal();
     },
 
     closeScannerModal() {
         const modal = document.getElementById('scannerModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('scannerModalContent').classList.add('scale-95');
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            document.getElementById('scannerResults').classList.add('hidden');
-            document.getElementById('scannerInput').value = '';
-            this.state.scannedFeed = null;
-            this.resetScannerCategory();
-        }, 300);
+        if (modal.open) modal.close();
     },
 
     async scanSite() {
@@ -1098,24 +1099,17 @@ const app = {
 
     openInfoModal() {
         const modal = document.getElementById('infoModal');
-        modal.classList.remove('hidden');
-        setTimeout(() => { modal.classList.remove('opacity-0'); document.getElementById('infoModalContent').classList.remove('scale-95'); }, 10);
+        if (!modal.open) modal.showModal();
     },
     closeInfoModal() {
         const modal = document.getElementById('infoModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('infoModalContent').classList.add('scale-95');
-        setTimeout(() => { modal.classList.add('hidden'); }, 300);
+        if (modal.open) modal.close();
     },
 
     requestDeleteFeed(index) {
         this.state.feedToDeleteIndex = index;
         const modal = document.getElementById('deleteModal');
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('deleteModalContent').classList.remove('scale-95');
-        }, 10);
+        if (!modal.open) modal.showModal();
     },
 
     confirmDelete() {
@@ -1136,12 +1130,7 @@ const app = {
 
     closeDeleteModal() {
         const modal = document.getElementById('deleteModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('deleteModalContent').classList.add('scale-95');
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            this.state.feedToDeleteIndex = null;
-        }, 300);
+        if (modal.open) modal.close();
     },
 
     openRenameModal(categoryName) {
@@ -1150,12 +1139,7 @@ const app = {
         const input = document.getElementById('renameInput');
         
         input.value = categoryName; 
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('renameModalContent').classList.remove('scale-95');
-        }, 10);
-        input.focus();
+        if (!modal.open) modal.showModal();
         input.select(); 
     },
 
@@ -1195,12 +1179,7 @@ const app = {
 
     closeRenameModal() {
         const modal = document.getElementById('renameModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('renameModalContent').classList.add('scale-95');
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            this.state.categoryToRename = null;
-        }, 300);
+        if (modal.open) modal.close();
     },
 
     openRenameFeedModal(index) {
@@ -1209,13 +1188,7 @@ const app = {
         const input = document.getElementById('renameFeedInput');
         
         input.value = this.state.feeds[index].title;
-        
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('renameFeedModalContent').classList.remove('scale-95');
-        }, 10);
-        input.focus();
+        if (!modal.open) modal.showModal();
         input.select();
     },
 
@@ -1239,33 +1212,18 @@ const app = {
 
     closeRenameFeedModal() {
         const modal = document.getElementById('renameFeedModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('renameFeedModalContent').classList.add('scale-95');
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            this.state.feedToRenameIndex = null;
-        }, 300);
+        if (modal.open) modal.close();
     },
 
     openModal() {
+        this.updateCategoriesUI();
         const modal = document.getElementById('addModal');
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('modalContent').classList.remove('scale-95');
-        }, 10);
-        document.getElementById('newFeedUrl').focus();
-        this.updateCategoriesUI(); 
+        if (!modal.open) modal.showModal();
     },
 
     closeModal() {
         const modal = document.getElementById('addModal');
-        modal.classList.add('opacity-0');
-        document.getElementById('modalContent').classList.add('scale-95');
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            this.resetCategorySelection(); 
-        }, 300);
+        if (modal.open) modal.close();
     },
 
     toggleSidebar() {
@@ -1306,20 +1264,12 @@ const app = {
 
     openInstallGuideModal() {
         const modal = document.getElementById('installGuideModal');
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-            modal.classList.remove('opacity-0');
-            document.getElementById('installGuideModalContent').classList.remove('scale-95');
-        }, 10);
+        if (modal && !modal.open) modal.showModal();
     },
 
     closeInstallGuideModal() {
         const modal = document.getElementById('installGuideModal');
-        if (!modal) return;
-        modal.classList.add('opacity-0');
-        document.getElementById('installGuideModalContent').classList.add('scale-95');
-        setTimeout(() => modal.classList.add('hidden'), 300);
+        if (modal && modal.open) modal.close();
     },
 
     async installPWA() {

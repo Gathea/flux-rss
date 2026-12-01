@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rss-reader-v11';
+const CACHE_NAME = 'rss-reader-v12';
 const FILES_TO_CACHE = [
     './',
     './index.html',
