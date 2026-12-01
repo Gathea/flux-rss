@@ -377,13 +377,31 @@ const app = {
         }
     },
 
-    // --- CHARGEMENT VIA MINI-PROXY PHP + PARSEUR XML NATIF ---
+    // --- CHARGEMENT VIA MINI-PROXY PHP (+ SECOURS CORS SI LOCAL SANS CURL) + PARSEUR XML NATIF ---
+    async fetchFeedText(cleanUrl) {
+        const sources = [
+            this.PROXY_BASE + encodeURIComponent(cleanUrl),
+            `https://api.allorigins.win/raw?url=${encodeURIComponent(cleanUrl)}`,
+            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(cleanUrl)}`
+        ];
+
+        let lastError = null;
+        for (const sourceUrl of sources) {
+            try {
+                const res = await fetch(sourceUrl);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const text = await res.text();
+                if (text && text.trim().length > 0) return text;
+            } catch (err) {
+                lastError = err;
+            }
+        }
+        throw lastError || new Error('Impossible de récupérer le flux');
+    },
+
     async fetchFeedXml(feedUrl) {
         const cleanUrl = feedUrl.replace(/([^:]\/)\/+/g, "$1");
-        const res = await fetch(this.PROXY_BASE + encodeURIComponent(cleanUrl));
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const xmlText = await res.text();
+        const xmlText = await this.fetchFeedText(cleanUrl);
         const parser = new DOMParser();
         const doc = parser.parseFromString(xmlText, 'text/xml');
 
