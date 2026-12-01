@@ -1,29 +1,3 @@
-// --- Injection dynamique du Manifest PWA ---
-const manifest = {
-    "name": "RSS Reader",
-    "short_name": "RSS",
-    "start_url": window.location.origin + window.location.pathname,
-    "display": "standalone",
-    "background_color": "#f8fafc",
-    "theme_color": "#ffffff",
-    "icons": [
-        { "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>", "sizes": "192x192", "type": "image/svg+xml" },
-        { "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>", "sizes": "512x512", "type": "image/svg+xml" }
-    ]
-};
-const blob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
-const link = document.createElement('link');
-link.rel = 'manifest';
-link.href = URL.createObjectURL(blob);
-document.head.appendChild(link);
-
-// --- Injection dynamique du Favicon ---
-const iconLink = document.createElement('link');
-iconLink.rel = 'icon';
-iconLink.href = manifest.icons[0].src;
-document.head.appendChild(iconLink);
-
-
 // --- Enregistrement du Service Worker (OBLIGATOIRE POUR PWA) ---
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -34,14 +8,22 @@ if ('serviceWorker' in navigator) {
 }
 
 // --- Gestion de l'installation PWA ---
-let deferredPrompt;
+let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    const banner = document.getElementById('installBanner');
-    banner.classList.remove('hidden');
-    setTimeout(() => banner.classList.remove('translate-y-full'), 100);
-    console.log("Événement d'installation PWA capturé !");
+    if (typeof app !== 'undefined' && app.updateInstallBannerVisibility) {
+        app.updateInstallBannerVisibility();
+    }
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    try { localStorage.setItem('rss_pwa_installed', '1'); } catch (e) {}
+    if (typeof app !== 'undefined' && app.updateInstallBannerVisibility) {
+        app.updateInstallBannerVisibility();
+        app.showToast('Application installée avec succès !');
+    }
 });
 
 /**
@@ -51,8 +33,9 @@ const app = {
     STORAGE_KEY: 'rss_feeds_v2', 
     STORAGE_KEY_READ: 'rss_read_v1',
     STORAGE_KEY_FAVS: 'rss_favs_v1',
-    STORAGE_KEY_CACHE: 'rss_articles_cache_v1', 
-    API_BASE: 'https://api.rss2json.com/v1/api.json?rss_url=',
+    STORAGE_KEY_CACHE: 'rss_articles_cache_v1',
+    STORAGE_KEY_INSTALLED: 'rss_pwa_installed',
+    PROXY_BASE: './proxy.php?url=',
     
     state: {
         feeds: [],
@@ -120,6 +103,7 @@ const app = {
         
         lucide.createIcons();
         this.setupEventListeners();
+        this.updateInstallBannerVisibility();
 
         window.addEventListener('online', () => this.showToast("Connexion rétablie"));
         window.addEventListener('offline', () => this.showToast("Mode hors-ligne activé", "error"));
@@ -133,6 +117,10 @@ const app = {
         document.getElementById('renameModal').addEventListener('click', (e) => { if (e.target.id === 'renameModal') this.closeRenameModal(); });
         document.getElementById('renameFeedModal').addEventListener('click', (e) => { if (e.target.id === 'renameFeedModal') this.closeRenameFeedModal(); });
         document.getElementById('infoModal').addEventListener('click', (e) => { if (e.target.id === 'infoModal') this.closeInfoModal(); });
+        const installGuideModal = document.getElementById('installGuideModal');
+        if (installGuideModal) {
+            installGuideModal.addEventListener('click', (e) => { if (e.target.id === 'installGuideModal') this.closeInstallGuideModal(); });
+        }
     },
 
     saveFeeds() {
@@ -389,7 +377,90 @@ const app = {
         }
     },
 
-    // --- CHARGEMENT OPTIMISÉ (Séquentiel avec délai anti-429 + Nettoyage URL) ---
+    // --- CHARGEMENT VIA MINI-PROXY PHP + PARSEUR XML NATIF ---
+    async fetchFeedXml(feedUrl) {
+        const cleanUrl = feedUrl.replace(/([^:]\/)\/+/g, "$1");
+        const res = await fetch(this.PROXY_BASE + encodeURIComponent(cleanUrl));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const xmlText = await res.text();
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, 'text/xml');
+
+        if (doc.querySelector('parsererror')) {
+            throw new Error('XML invalide');
+        }
+
+        const isAtom = doc.documentElement && doc.documentElement.nodeName.toLowerCase().includes('feed');
+        const channelTitle = this.stripHtml(
+            isAtom
+                ? (doc.querySelector('feed > title')?.textContent || '')
+                : (doc.querySelector('channel > title')?.textContent || '')
+        );
+
+        const rawItems = isAtom
+            ? Array.from(doc.querySelectorAll('entry'))
+            : Array.from(doc.querySelectorAll('item'));
+
+        if (!isAtom && !doc.querySelector('channel')) {
+            throw new Error('Format RSS/Atom non reconnu');
+        }
+
+        const resolveUrl = (href) => {
+            if (!href) return '';
+            try { return new URL(href, cleanUrl).href; } catch (e) { return href; }
+        };
+
+        const items = rawItems.map(el => {
+            const titleEl = el.querySelector('title');
+            const rawTitle = titleEl ? (titleEl.innerHTML || titleEl.textContent || '') : '';
+            const title = this.stripHtml(rawTitle) || 'Sans titre';
+
+            let link = '';
+            if (isAtom) {
+                const altLink = el.querySelector('link[rel="alternate"]') || el.querySelector('link');
+                link = resolveUrl(altLink?.getAttribute('href') || altLink?.textContent?.trim() || '');
+            } else {
+                link = resolveUrl(el.querySelector('link')?.textContent?.trim() || '');
+            }
+
+            const contentEncoded = el.getElementsByTagName('content:encoded')[0]?.textContent;
+            const description = contentEncoded
+                || el.querySelector('description')?.textContent
+                || el.querySelector('content')?.textContent
+                || el.querySelector('summary')?.textContent
+                || '';
+
+            const pubDate = el.querySelector('pubDate')?.textContent
+                || el.getElementsByTagName('dc:date')[0]?.textContent
+                || el.querySelector('published')?.textContent
+                || el.querySelector('updated')?.textContent
+                || '';
+
+            const enclosureEl = el.querySelector('enclosure');
+            const mediaContent = el.getElementsByTagName('media:content')[0] || el.getElementsByTagName('media:thumbnail')[0];
+            const thumbnail = mediaContent?.getAttribute('url') || '';
+            const enclosure = enclosureEl ? {
+                link: resolveUrl(enclosureEl.getAttribute('url') || ''),
+                type: enclosureEl.getAttribute('type') || ''
+            } : null;
+
+            return {
+                title,
+                link,
+                description,
+                pubDate: pubDate.trim(),
+                thumbnail,
+                enclosure
+            };
+        });
+
+        return {
+            feedTitle: channelTitle,
+            items
+        };
+    },
+
     async fetchAllFeeds() {
         if (!navigator.onLine) {
             this.showToast("Pas de connexion Internet. Affichage du cache.", "error");
@@ -405,65 +476,45 @@ const app = {
         loadingStatus.classList.remove('hidden');
 
         let failureCount = 0;
+        let completed = 0;
+        const batchSize = 5;
 
-        for (let i = 0; i < this.state.feeds.length; i++) {
-            const feed = this.state.feeds[i];
-            updateLabel.innerText = `Récupération : ${feed.title} (${i+1}/${this.state.feeds.length})`;
-            
-            try {
-                // IMPORTANT : Pause de 1.5s entre les requêtes pour éviter l'erreur 429
-                if (i > 0) await new Promise(resolve => setTimeout(resolve, 1500));
+        for (let i = 0; i < this.state.feeds.length; i += batchSize) {
+            const batch = this.state.feeds.slice(i, i + batchSize);
+            updateLabel.innerText = `Récupération des flux (${Math.min(i + batch.length, this.state.feeds.length)}/${this.state.feeds.length})...`;
 
-                // CORRECTIF : Nettoyage automatique des doubles slashs (ex: google.com//rss -> google.com/rss)
-                // Cela évite l'erreur "Failed to fetch" due à une URL mal formée
-                const cleanUrl = feed.url.replace(/([^:]\/)\/+/g, "$1");
-
-                const res = await fetch(this.API_BASE + encodeURIComponent(cleanUrl));
-                
-                if (res.status === 429) throw new Error('Trop de requêtes (429)');
-                // Si network error (Failed to fetch), cela saute direct au catch
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                
-                const data = await res.json();
-                if(data.status === 'ok') {
-                    const items = data.items.map(item => ({
+            const results = await Promise.allSettled(
+                batch.map(async (feed) => {
+                    const parsed = await this.fetchFeedXml(feed.url);
+                    return parsed.items.map(item => ({
                         ...item,
-                        title: this.stripHtml(item.title),
-                        sourceTitle: feed.title || data.feed.title,
+                        sourceTitle: feed.title || parsed.feedTitle || 'Flux RSS',
                         sourceUrl: feed.url,
                         category: feed.category || 'Général',
                         extractedImage: this.extractImage(item)
                     }));
-                    this.state.articles.push(...items);
+                })
+            );
+
+            results.forEach((result, idx) => {
+                completed++;
+                if (result.status === 'fulfilled') {
+                    this.state.articles.push(...result.value);
                 } else {
-                    throw new Error('API RSS Error');
+                    console.warn(`Problème avec le flux ${batch[idx].url}:`, result.reason);
+                    failureCount++;
                 }
-            } catch (err) {
-                console.warn(`Problème avec le flux ${feed.url}:`, err);
-                failureCount++;
-                
-                // Pause plus longue (3s) si on rencontre une erreur 429
-                if (err.message && err.message.includes('429')) await new Promise(resolve => setTimeout(resolve, 3000));
-                
-                // Si c'est une erreur "Failed to fetch", c'est souvent un bloqueur de pub
-                if (err.name === 'TypeError' && err.message === 'Failed to fetch') {
-                    console.error("Blocage possible par une extension (AdBlock/uBlock) ou URL invalide.");
-                }
-            }
+            });
         }
 
         if (failureCount > 0) {
-            this.showToast(`${failureCount} flux n'ont pas pu être chargés (Erreur réseau ou Bloqueur de pub).`, 'error');
+            this.showToast(`${failureCount} flux n'ont pas pu être chargés.`, 'error');
         }
 
         this.state.articles.sort((a, b) => (this.parseDate(b.pubDate)?.getTime() || 0) - (this.parseDate(a.pubDate)?.getTime() || 0));
         this.saveCache();
 
-        if (this.state.filter !== 'favorites') {
-            app.renderArticles();
-        } else {
-            app.renderArticles(); 
-        }
+        app.renderArticles();
         
         this.renderFeedList();
         this.setLoading(false);
@@ -763,29 +814,23 @@ const app = {
         btn.disabled = true;
 
         try {
-            const res = await fetch(this.API_BASE + encodeURIComponent(url));
-            const data = await res.json();
-            
-            if (data.status === 'ok') {
-                const userTitle = titleInput.value.trim();
-                
-                this.state.feeds.push({
-                    url: url,
-                    title: userTitle || data.feed.title || 'Nouveau flux',
-                    category: category
-                });
-                this.saveFeeds();
-                this.renderFeedList();
-                this.fetchAllFeeds();
-                this.closeModal();
-                this.showToast('Flux ajouté avec succès');
-                
-                input.value = '';
-                titleInput.value = ''; 
-                this.resetCategorySelection();
-            } else {
-                throw new Error('Flux invalide');
-            }
+            const parsed = await this.fetchFeedXml(url);
+            const userTitle = titleInput.value.trim();
+
+            this.state.feeds.push({
+                url: url,
+                title: userTitle || parsed.feedTitle || 'Nouveau flux',
+                category: category
+            });
+            this.saveFeeds();
+            this.renderFeedList();
+            this.fetchAllFeeds();
+            this.closeModal();
+            this.showToast('Flux ajouté avec succès');
+
+            input.value = '';
+            titleInput.value = ''; 
+            this.resetCategorySelection();
         } catch (e) {
             this.showToast('Erreur lors de l\'ajout du flux.', 'error');
         } finally {
@@ -859,6 +904,11 @@ const app = {
             let htmlContent = null;
             const strategies = [
                 async (url) => {
+                    const res = await fetch(this.PROXY_BASE + encodeURIComponent(url));
+                    if (!res.ok) throw new Error('Proxy PHP failed');
+                    return await res.text();
+                },
+                async (url) => {
                     const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
                     if (!res.ok) throw new Error('Proxy 1 failed');
                     const data = await res.json();
@@ -895,15 +945,12 @@ const app = {
             if (!feedUrl) {
                 const commonPaths = ['/feed', '/rss', '/rss.xml', '/atom.xml'];
                 for (const path of commonPaths) {
-                    const tryUrl = urlInput + path;
+                    const tryUrl = urlInput.replace(/\/+$/, '') + path;
                     try {
-                        const res = await fetch(this.API_BASE + encodeURIComponent(tryUrl));
-                        const data = await res.json();
-                        if (data.status === 'ok') {
-                            feedUrl = tryUrl;
-                            pageTitle = data.feed.title || pageTitle;
-                            break;
-                        }
+                        const parsed = await this.fetchFeedXml(tryUrl);
+                        feedUrl = tryUrl;
+                        pageTitle = parsed.feedTitle || pageTitle;
+                        break;
                     } catch (e) { }
                 }
             }
@@ -979,24 +1026,19 @@ const app = {
         const googleNewsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=fr&gl=FR&ceid=FR:fr`;
 
         try {
-            const res = await fetch(this.API_BASE + encodeURIComponent(googleNewsUrl));
-            const data = await res.json();
+            const parsed = await this.fetchFeedXml(googleNewsUrl);
 
-            if (data.status === 'ok') {
-                this.state.foundFeed = {
-                    url: googleNewsUrl,
-                    title: data.feed.title || `Actualités : ${query}`,
-                    category: 'Actualités'
-                };
-                
-                document.getElementById('finderResultTitle').innerText = this.state.foundFeed.title;
-                document.getElementById('finderResultUrl').innerText = "Source : Google News (Généré dynamiquement)";
-                document.getElementById('finderResults').classList.remove('hidden');
-            } else {
-                this.showToast('Aucun flux trouvé pour ce sujet.', 'error');
-            }
+            this.state.foundFeed = {
+                url: googleNewsUrl,
+                title: parsed.feedTitle || `Actualités : ${query}`,
+                category: 'Actualités'
+            };
+            
+            document.getElementById('finderResultTitle').innerText = this.state.foundFeed.title;
+            document.getElementById('finderResultUrl').innerText = "Source : Google News (Généré dynamiquement)";
+            document.getElementById('finderResults').classList.remove('hidden');
         } catch (e) {
-            this.showToast('Erreur lors de la recherche.', 'error');
+            this.showToast('Aucun flux trouvé pour ce sujet.', 'error');
         }
     },
 
@@ -1202,18 +1244,58 @@ const app = {
         }
     },
 
-    dismissInstall() {
-        const banner = document.getElementById('installBanner');
-        banner.classList.add('translate-y-full');
-        setTimeout(() => banner.classList.add('hidden'), 300);
+    isAppInstalled() {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        let savedInstalled = false;
+        try { savedInstalled = localStorage.getItem(this.STORAGE_KEY_INSTALLED) === '1'; } catch (e) {}
+        return isStandalone || savedInstalled;
     },
+
+    updateInstallBannerVisibility() {
+        const banner = document.getElementById('installBanner');
+        if (!banner) return;
+
+        if (this.isAppInstalled()) {
+            banner.classList.add('translate-y-full');
+            banner.classList.add('hidden');
+            return;
+        }
+
+        banner.classList.remove('hidden');
+        setTimeout(() => banner.classList.remove('translate-y-full'), 50);
+    },
+
+    openInstallGuideModal() {
+        const modal = document.getElementById('installGuideModal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            document.getElementById('installGuideModalContent').classList.remove('scale-95');
+        }, 10);
+    },
+
+    closeInstallGuideModal() {
+        const modal = document.getElementById('installGuideModal');
+        if (!modal) return;
+        modal.classList.add('opacity-0');
+        document.getElementById('installGuideModalContent').classList.add('scale-95');
+        setTimeout(() => modal.classList.add('hidden'), 300);
+    },
+
     async installPWA() {
-        if (!deferredPrompt) return;
-        this.dismissInstall();
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        console.log(`Réponse utilisateur: ${outcome}`);
-        deferredPrompt = null;
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            console.log(`Réponse utilisateur: ${outcome}`);
+            if (outcome === 'accepted') {
+                try { localStorage.setItem(this.STORAGE_KEY_INSTALLED, '1'); } catch (e) {}
+                deferredPrompt = null;
+                this.updateInstallBannerVisibility();
+            }
+            return;
+        }
+        this.openInstallGuideModal();
     },
 
     showToast(msg, type = 'success') {

@@ -1,0 +1,19 @@
+{
+  "name": "RSS Reader — Agrégateur de Flux RSS",
+  "short_name": "RSS Reader",
+  "description": "Lecteur RSS personnel rapide, privé et sans algorithme.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

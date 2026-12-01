@@ -8,8 +8,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="RSS Reader">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#2563eb">
     <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     
@@ -27,6 +30,16 @@
                 <i data-lucide="menu"></i>
             </button>
             
+            <a href="presentation.html" class="hidden sm:flex items-center gap-1.5 px-2.5 py-2 text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors text-sm font-medium" title="Découvrir les avantages de la PWA">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span class="hidden lg:inline">Avantages</span>
+            </a>
+
+            <a href="guide.html" class="flex items-center gap-1.5 p-2 sm:px-2.5 text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors text-sm font-medium" title="Mode d'emploi">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span class="hidden lg:inline">Mode d'emploi</span>
+            </a>
+
             <button onclick="app.openInfoModal()" class="flex items-center justify-center p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="À propos">
                 <i data-lucide="info" class="w-5 h-5"></i>
             </button>
@@ -113,8 +126,15 @@
                 <button onclick="app.fetchAllFeeds()" class="mt-4 text-blue-600 hover:underline">Rafraîchir maintenant</button>
             </div>
 
-            <footer class="mt-12 pt-6 border-t border-slate-200 text-center text-xs text-slate-400">
-                Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-blue-600 underline transition-colors">Thierry P. Gaillard</a> — Code source ouvert sous licence MIT.
+            <footer class="mt-12 mb-20 pt-6 border-t border-slate-200 text-center text-xs text-slate-400 space-y-2">
+                <div class="flex justify-center gap-4 text-slate-500">
+                    <a href="presentation.html" class="hover:text-blue-600 underline transition-colors">Présentation &amp; Avantages</a>
+                    <span>•</span>
+                    <a href="guide.html" class="hover:text-blue-600 underline transition-colors">Mode d'emploi</a>
+                </div>
+                <p>
+                    Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-blue-600 underline transition-colors">Thierry P. Gaillard</a> — Code source ouvert sous licence MIT.
+                </p>
             </footer>
         </main>
     </div>
@@ -148,9 +168,17 @@
                     </h4>
                     <ul class="text-xs text-slate-500 space-y-2 list-disc pl-4">
                         <li><strong>Données :</strong> Aucune donnée personnelle n'est collectée ni envoyée à un serveur tiers. Vos flux et favoris sont stockés dans le <code>LocalStorage</code> de votre appareil.</li>
-                        <li><strong>Proxys :</strong> Pour lire les flux RSS de n'importe quel site (contournement CORS), l'application utilise des passerelles publiques anonymes (rss2json, allorigins).</li>
-                        <li><strong>Licence :</strong> Outil gratuit à usage personnel.</li>
+                        <li><strong>Proxy &amp; Parseur :</strong> Les flux RSS/Atom sont récupérés via le mini-proxy PHP local (<code>proxy.php</code>) et analysés directement par votre navigateur, sans limite de sources.</li>
+                        <li><strong>Licence :</strong> Outil gratuit et open-source sous licence MIT.</li>
                     </ul>
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        <a href="presentation.html" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors">
+                            <i data-lucide="award" class="w-3.5 h-3.5"></i> Avantages de la PWA
+                        </a>
+                        <a href="guide.html" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+                            <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Lire le mode d'emploi
+                        </a>
+                    </div>
                 </section>
                 <hr class="border-slate-100">
                 <section>
@@ -158,6 +186,7 @@
                         <i data-lucide="git-branch" class="w-4 h-4 text-purple-600"></i> Versions
                     </h4>
                     <div class="space-y-3">
+                        <div class="flex gap-3"><span class="text-xs font-mono bg-blue-100 px-2 py-1 rounded h-fit text-blue-700 font-semibold">v16</span><div class="text-xs text-slate-600"><p class="font-semibold">O2switch &amp; PWA Ready</p><p>Mini-proxy PHP autonome, parseur XML natif (RSS/Atom + dates FR), pages Présentation &amp; Mode d'emploi, et bouton de téléchargement persistant.</p></div></div>
                         <div class="flex gap-3"><span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.3</span><div class="text-xs text-slate-600"><p class="font-semibold">Lecture Update</p><p>Ajout de la fonctionnalité "Marquer tout lu".</p></div></div>
                         <div class="flex gap-3"><span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.2</span><div class="text-xs text-slate-600"><p class="font-semibold">Discovery Update</p><p>Intégration de l'explorateur Google News et du scanner automatique de flux.</p></div></div>
                         <div class="flex gap-3"><span class="text-xs font-mono bg-slate-100 px-2 py-1 rounded h-fit text-slate-600">v1.1</span><div class="text-xs text-slate-600"><p class="font-semibold">Backup & Export</p><p>Ajout des fonctionnalités d'import/export de la configuration.</p></div></div>
@@ -348,20 +377,54 @@
         <span id="toastMsg">Notification</span>
     </div>
 
-    <div id="installBanner" class="fixed bottom-0 left-0 right-0 bg-slate-900 text-white p-4 hidden z-[60] shadow-2xl border-t border-slate-700 transition-transform duration-300 translate-y-full">
-        <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div id="installBanner" class="fixed bottom-0 left-0 right-0 bg-slate-900 text-white p-3.5 sm:p-4 hidden z-[60] shadow-2xl border-t border-slate-700 transition-transform duration-300 translate-y-full">
+        <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="bg-blue-600 p-2 rounded-lg">
-                    <i data-lucide="download" class="w-6 h-6 text-white"></i>
+                <div class="bg-blue-600 p-2 rounded-lg shrink-0">
+                    <i data-lucide="download" class="w-5 h-5 text-white"></i>
                 </div>
                 <div class="text-center sm:text-left">
-                    <h3 class="font-bold text-sm">Installer l'application</h3>
-                    <p class="text-xs text-slate-400">Accédez à vos flux instantanément, même hors-ligne.</p>
+                    <h3 class="font-bold text-sm">Emportez RSS Reader partout avec vous</h3>
+                    <p class="text-xs text-slate-300">Application gratuite, sans publicité et utilisable même hors-ligne sur PC et smartphone.</p>
                 </div>
             </div>
-            <div class="flex gap-3 w-full sm:w-auto">
-                <button onclick="app.dismissInstall()" class="flex-1 sm:flex-none px-4 py-2 text-slate-400 hover:text-white text-sm font-medium transition-colors">Plus tard</button>
-                <button onclick="app.installPWA()" class="flex-1 sm:flex-none px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-lg transition-colors shadow-lg">Installer</button>
+            <div class="flex w-full sm:w-auto shrink-0">
+                <button onclick="app.installPWA()" class="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-lg transition-colors shadow-lg flex items-center justify-center gap-2">
+                    <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                    Télécharger l'application gratuitement
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="installGuideModal" class="fixed inset-0 z-[70] hidden flex items-center justify-center bg-black/60 backdrop-blur-sm opacity-0 transition-opacity duration-300 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md transform scale-95 transition-transform duration-300" id="installGuideModalContent">
+            <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-blue-50 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="smartphone" class="text-blue-600 w-5 h-5"></i>
+                    <h3 class="text-lg font-bold text-slate-800">Installer RSS Reader gratuitement</h3>
+                </div>
+                <button onclick="app.closeInstallGuideModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-slate-600">
+                <p>Votre navigateur n'a pas déclenché l'installation automatique. Voici comment installer l'application en 2 secondes :</p>
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                    <p class="font-bold text-slate-800 mb-1">Sur iPhone / iPad (Safari)</p>
+                    <p class="text-xs">Appuyez sur le bouton <strong>Partager</strong> (carré avec flèche vers le haut) puis choisissez <strong>« Sur l'écran d'accueil »</strong>.</p>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                    <p class="font-bold text-slate-800 mb-1">Sur Android (Chrome)</p>
+                    <p class="text-xs">Ouvrez le menu <strong>⋮</strong> en haut à droite, puis appuyez sur <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.</p>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                    <p class="font-bold text-slate-800 mb-1">Sur Ordinateur (Chrome / Edge)</p>
+                    <p class="text-xs">Cliquez sur l'icône d'installation dans la barre d'adresse (à droite) ou dans le menu du navigateur → <strong>« Installer RSS Reader »</strong>.</p>
+                </div>
+                <div class="pt-2 flex justify-end">
+                    <button onclick="app.closeInstallGuideModal()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Compris</button>
+                </div>
             </div>
         </div>
     </div>

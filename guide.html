@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSS Reader — Mode d'emploi</title>
+    <meta name="theme-color" content="#2563eb">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-6 sticky top-0 z-20 shadow-sm">
+        <a href="index.html" class="flex items-center gap-2">
+            <i data-lucide="rss" class="text-blue-600 w-6 h-6"></i>
+            <span class="text-xl font-bold tracking-tight">RSS Reader</span>
+        </a>
+        <div class="flex items-center gap-3">
+            <a href="presentation.html" class="text-sm font-medium text-slate-600 hover:text-blue-600 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1.5">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Avantages</span>
+            </a>
+            <a href="index.html" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm flex items-center gap-1.5">
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                <span>Ouvrir l'application</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl mx-auto w-full px-6 py-10">
+        <div class="mb-10">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Documentation</span>
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 mt-1 mb-3">Mode d'emploi de RSS Reader</h1>
+            <p class="text-slate-600">Tout ce qu'il faut savoir pour installer l'application, ajouter vos sources et gérer votre veille au quotidien.</p>
+        </div>
+
+        <div class="space-y-6">
+            <!-- 1. Installation -->
+            <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <h2 class="text-xl font-bold text-slate-900 mb-3 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 text-sm font-bold flex items-center justify-center">1</span>
+                    Installer l'application (PC &amp; Smartphone)
+                </h2>
+                <p class="text-sm text-slate-600 mb-4">
+                    Cliquez sur le bouton <strong>« Télécharger l'application gratuitement »</strong> en bas de l'écran. Tant que l'application n'est pas installée, ce bouton reste disponible à chaque visite.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-600">
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <p class="font-bold text-slate-800 mb-1">Android (Chrome)</p>
+                        <p>Confirmez l'installation depuis la fenêtre proposée ou via le menu <strong>⋮ → Installer l'application</strong>.</p>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <p class="font-bold text-slate-800 mb-1">iPhone / iPad (Safari)</p>
+                        <p>Appuyez sur <strong>Partager</strong> puis choisissez <strong>« Sur l'écran d'accueil »</strong>.</p>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <p class="font-bold text-slate-800 mb-1">Ordinateur (Chrome / Edge)</p>
+                        <p>Validez l'installation dans la barre d'adresse pour ouvrir RSS Reader comme un logiciel autonome.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Ajouter des flux -->
+            <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <h2 class="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 text-sm font-bold flex items-center justify-center">2</span>
+                    Ajouter des sources RSS / Atom
+                </h2>
+                <div class="space-y-4 text-sm text-slate-600">
+                    <div class="flex gap-3">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <p class="font-bold text-slate-800">Ajout manuel (« Ajouter un flux »)</p>
+                            <p>Collez l'adresse d'un flux RSS ou Atom (ex. <code>https://www.lemonde.fr/rss/une.xml</code>), donnez-lui un titre optionnel et choisissez ou créez un dossier.</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <i data-lucide="radar" class="w-5 h-5 text-teal-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <p class="font-bold text-slate-800">Scanner automatique (« Trouver un flux RSS »)</p>
+                            <p>Vous ne connaissez pas l'URL exacte du flux ? Tapez simplement l'adresse du site (ex. <code>futura-sciences.com</code>) : le scanner analyse la page et les chemins courants (<code>/feed</code>, <code>/rss</code>, <code>/rss.xml</code>, <code>/atom.xml</code>).</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-purple-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <p class="font-bold text-slate-800">Thématiques (« Explorer Google Actualité »)</p>
+                            <p>Saisissez un mot-clé ou un sujet (ex. <em>Intelligence artificielle</em>, <em>Jardinage</em>) pour générer automatiquement un flux d'actualités ciblé.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Lire et organiser -->
+            <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <h2 class="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 text-sm font-bold flex items-center justify-center">3</span>
+                    Lire, filtrer et organiser vos articles
+                </h2>
+                <ul class="space-y-3 text-sm text-slate-600 list-disc pl-5">
+                    <li><strong>Dossiers &amp; Flux</strong> : La barre latérale regroupe vos flux par dossier. Vous pouvez renommer un dossier, renommer un flux ou le supprimer à tout moment.</li>
+                    <li><strong>Suivi Lu / Non lu</strong> : Un article ouvert est automatiquement marqué comme lu. Vous pouvez basculer son état via l'icône en haut à droite de la carte, ou cliquer sur <strong>« Marquer tout lu »</strong> pour la vue affichée.</li>
+                    <li><strong>Favoris</strong> : Cliquez sur l'étoile d'un article pour le conserver dans la section <strong>Favoris</strong>.</li>
+                    <li><strong>Mode hors-ligne</strong> : Les 300 articles les plus récents sont conservés localement pour rester accessibles sans connexion Internet.</li>
+                </ul>
+            </section>
+
+            <!-- 4. Sauvegarde -->
+            <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <h2 class="text-xl font-bold text-slate-900 mb-3 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 text-sm font-bold flex items-center justify-center">4</span>
+                    Sauvegarder et transférer vos données
+                </h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    Vos données étant stockées localement sur votre appareil, pensez à utiliser le bouton <strong>« Exporter »</strong> (en bas de la barre latérale) pour télécharger un fichier de sauvegarde (<code>rss_backup_AAAA-MM-JJ.json</code>). Vous pourrez le réimporter sur n'importe quel autre appareil via <strong>« Importer »</strong>.
+                </p>
+            </section>
+        </div>
+
+        <footer class="mt-12 pt-6 border-t border-slate-200 text-center text-xs text-slate-400">
+            Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-blue-600 underline transition-colors">Thierry P. Gaillard</a> — Code source ouvert sous licence MIT.
+        </footer>
+    </main>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+        }
+        document.addEventListener('DOMContentLoaded', () => lucide.createIcons());
+    </script>
+</body>
+</html>
