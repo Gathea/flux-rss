@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rss-reader-v7';
+const CACHE_NAME = 'rss-reader-v8';
 const FILES_TO_CACHE = [
     './',
     './index.html',
@@ -7,7 +7,10 @@ const FILES_TO_CACHE = [
     './style.css',
     './script.js',
     './manifest.json',
-    './icon.svg'
+    './icon.svg',
+    './icon-192.png',
+    './icon-512.png',
+    './apple-touch-icon.png'
 ];
 
 // 1. Installation
