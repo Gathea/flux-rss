@@ -517,15 +517,13 @@ const app = {
         }
 
         this.setLoading(true);
-        this.state.articles = [];
-        document.getElementById('articlesGrid').innerHTML = '';
+        const fetchedArticles = [];
         
         const updateLabel = document.getElementById('lastUpdate');
         const loadingStatus = document.getElementById('loadingStatus');
         loadingStatus.classList.remove('hidden');
 
         let failureCount = 0;
-        let completed = 0;
         const batchSize = 5;
 
         for (let i = 0; i < this.state.feeds.length; i += batchSize) {
@@ -546,9 +544,8 @@ const app = {
             );
 
             results.forEach((result, idx) => {
-                completed++;
                 if (result.status === 'fulfilled') {
-                    this.state.articles.push(...result.value);
+                    fetchedArticles.push(...result.value);
                 } else {
                     console.warn(`Problème avec le flux ${batch[idx].url}:`, result.reason);
                     failureCount++;
@@ -560,8 +557,11 @@ const app = {
             this.showToast(`${failureCount} flux n'ont pas pu être chargés.`, 'error');
         }
 
-        this.state.articles.sort((a, b) => (this.parseDate(b.pubDate)?.getTime() || 0) - (this.parseDate(a.pubDate)?.getTime() || 0));
-        this.saveCache();
+        if (fetchedArticles.length > 0 || failureCount === 0) {
+            this.state.articles = fetchedArticles;
+            this.state.articles.sort((a, b) => (this.parseDate(b.pubDate)?.getTime() || 0) - (this.parseDate(a.pubDate)?.getTime() || 0));
+            this.saveCache();
+        }
 
         app.renderArticles();
         
