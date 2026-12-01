@@ -428,6 +428,7 @@ const app = {
                 if(data.status === 'ok') {
                     const items = data.items.map(item => ({
                         ...item,
+                        title: this.stripHtml(item.title),
                         sourceTitle: feed.title || data.feed.title,
                         sourceUrl: feed.url,
                         category: feed.category || 'Général',
@@ -455,7 +456,7 @@ const app = {
             this.showToast(`${failureCount} flux n'ont pas pu être chargés (Erreur réseau ou Bloqueur de pub).`, 'error');
         }
 
-        this.state.articles.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+        this.state.articles.sort((a, b) => (this.parseDate(b.pubDate)?.getTime() || 0) - (this.parseDate(a.pubDate)?.getTime() || 0));
         this.saveCache();
 
         if (this.state.filter !== 'favorites') {
@@ -470,6 +471,27 @@ const app = {
         
         const now = new Date();
         updateLabel.innerText = `Dernière mise à jour : ${now.toLocaleTimeString()}`;
+    },
+
+    stripHtml(html) {
+        if (!html) return '';
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = html;
+        return (tempDiv.textContent || tempDiv.innerText || '').trim();
+    },
+
+    parseDate(dateStr) {
+        if (!dateStr) return null;
+        const standard = new Date(dateStr);
+        if (!isNaN(standard.getTime())) return standard;
+
+        const frMatch = String(dateStr).match(/(\d{2})\/(\d{2})\/(\d{4})(?:[^\d]*(\d{2}):(\d{2}))?/);
+        if (frMatch) {
+            const [, day, month, year, hour = '0', minute = '0'] = frMatch;
+            const parsed = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+            if (!isNaN(parsed.getTime())) return parsed;
+        }
+        return null;
     },
 
     extractImage(item) {
@@ -617,7 +639,7 @@ const app = {
 
         let filtered = [];
         if (this.state.filter === 'favorites') {
-            filtered = this.state.favorites.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+            filtered = this.state.favorites.sort((a, b) => (this.parseDate(b.pubDate)?.getTime() || 0) - (this.parseDate(a.pubDate)?.getTime() || 0));
             document.getElementById('currentFeedTitle').innerText = 'Mes Favoris';
         } else if (this.state.filter === 'all') {
             filtered = this.state.articles;
@@ -635,13 +657,15 @@ const app = {
         empty.classList.add('hidden');
 
         filtered.forEach(article => {
-            const date = new Date(article.pubDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' });
+            const parsedDate = this.parseDate(article.pubDate);
+            const date = parsedDate
+                ? parsedDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' })
+                : '';
             const isRead = this.state.readArticles.has(article.link);
             const isFav = this.isFavorite(article.link);
 
-            const tempDiv = document.createElement("div");
-            tempDiv.innerHTML = article.description;
-            const textContent = tempDiv.textContent || tempDiv.innerText || "";
+            const cleanTitle = this.stripHtml(article.title);
+            const textContent = this.stripHtml(article.description);
             
             const card = document.createElement('article');
             this.applyReadStyles(card, isRead);
@@ -678,7 +702,7 @@ const app = {
                         <span class="text-xs text-slate-400 ml-auto">${date}</span>
                     </div>
                     <h3 class="text-lg mb-2 leading-tight group-hover:text-blue-600 transition-colors ${isRead ? 'text-slate-600 font-normal' : 'text-slate-800 font-bold'}">
-                        <a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${article.title}</a>
+                        <a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${cleanTitle}</a>
                     </h3>
                     <p class="text-slate-500 text-sm line-clamp-3 mb-4 flex-1">
                         ${textContent.substring(0, 150)}${textContent.length > 150 ? '...' : ''}
