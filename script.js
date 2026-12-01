@@ -1271,14 +1271,17 @@ const app = {
 
     updateInstallBannerVisibility() {
         const banner = document.getElementById('installBanner');
+        const backupSection = document.getElementById('sidebarBackupSection');
         if (!banner) return;
 
         if (this.isAppInstalled()) {
             banner.classList.add('translate-y-full');
             banner.classList.add('hidden');
+            if (backupSection) backupSection.classList.remove('pb-28', 'sm:pb-24');
             return;
         }
 
+        if (backupSection) backupSection.classList.add('pb-28', 'sm:pb-24');
         banner.classList.remove('hidden');
         setTimeout(() => banner.classList.remove('translate-y-full'), 50);
     },
