@@ -544,9 +544,18 @@ const app = {
 
     stripHtml(html) {
         if (!html) return '';
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = html;
-        return (tempDiv.textContent || tempDiv.innerText || '').trim();
+        const doc = new DOMParser().parseFromString(String(html), 'text/html');
+        return (doc.body.textContent || '').trim();
+    },
+
+    escapeHtml(text) {
+        if (!text) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     },
 
     parseDate(dateStr) {
@@ -576,13 +585,12 @@ const app = {
             return item.enclosure.link;
         }
 
-        // 2. Chercher une image dans le contenu HTML
-        // On crée un élément virtuel pour parser le HTML proprement
-        const div = document.createElement('div');
-        div.innerHTML = item.description || item.content || '';
-        const img = div.querySelector('img');
-        if (img && img.src) {
-            return img.src;
+        // 2. Chercher une image dans le contenu HTML (via DOMParser pour ne pas exécuter de scripts/onerror)
+        const htmlContent = item.description || item.content || '';
+        const doc = new DOMParser().parseFromString(htmlContent, 'text/html');
+        const img = doc.querySelector('img');
+        if (img && img.getAttribute('src')) {
+            return img.getAttribute('src');
         }
 
         // 3. Cas spécial : YouTube (Shorts ou Vidéos classiques)
@@ -596,7 +604,7 @@ const app = {
         }
 
         // Vérifier dans le contenu (iframe ou liens)
-        const contentMatch = div.innerHTML.match(youtubeRegex);
+        const contentMatch = htmlContent.match(youtubeRegex);
         if (contentMatch && contentMatch[1]) {
             return `https://img.youtube.com/vi/${contentMatch[1]}/mqdefault.jpg`;
         }
@@ -741,10 +749,10 @@ const app = {
             const isRead = this.state.readArticles.has(article.link);
             const isFav = this.isFavorite(article.link);
 
-            const cleanTitle = this.stripHtml(article.title);
-            const textContent = this.stripHtml(article.description);
-            const cleanSourceTitle = this.stripHtml(article.sourceTitle);
-            const cleanCategory = this.stripHtml(article.category);
+            const cleanTitle = this.escapeHtml(this.stripHtml(article.title));
+            const textContent = this.escapeHtml(this.stripHtml(article.description));
+            const cleanSourceTitle = this.escapeHtml(this.stripHtml(article.sourceTitle));
+            const cleanCategory = this.escapeHtml(this.stripHtml(article.category));
             
             const card = document.createElement('article');
             this.applyReadStyles(card, isRead);
