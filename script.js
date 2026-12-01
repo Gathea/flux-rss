@@ -457,7 +457,7 @@ const app = {
 
         const items = rawItems.map(el => {
             const titleEl = el.querySelector('title');
-            const rawTitle = titleEl ? (titleEl.innerHTML || titleEl.textContent || '') : '';
+            const rawTitle = titleEl ? (titleEl.textContent || '') : '';
             const title = this.stripHtml(rawTitle) || 'Sans titre';
 
             let link = '';
