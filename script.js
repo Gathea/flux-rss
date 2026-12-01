@@ -403,26 +403,31 @@ const app = {
         }
     },
 
-    // --- CHARGEMENT VIA MINI-PROXY PHP (+ SECOURS CORS SI LOCAL SANS CURL) + PARSEUR XML NATIF ---
-    async fetchFeedText(cleanUrl) {
-        const sources = [
-            this.PROXY_BASE + encodeURIComponent(cleanUrl),
-            `https://api.allorigins.win/raw?url=${encodeURIComponent(cleanUrl)}`,
-            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(cleanUrl)}`
-        ];
-
-        let lastError = null;
-        for (const sourceUrl of sources) {
-            try {
-                const res = await fetch(sourceUrl);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const text = await res.text();
-                if (text && text.trim().length > 0) return text;
-            } catch (err) {
-                lastError = err;
-            }
+    // --- CHARGEMENT VIA MINI-PROXY PHP (+ SECOURS CORS PARALLÈLE AVEC TIMEOUT) + PARSEUR XML NATIF ---
+    async fetchWithTimeout(url, timeoutMs = 5000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const text = await res.text();
+            if (!text || text.trim().length === 0) throw new Error('Réponse vide');
+            return text;
+        } finally {
+            clearTimeout(timer);
         }
-        throw lastError || new Error('Impossible de récupérer le flux');
+    },
+
+    async fetchFeedText(cleanUrl) {
+        try {
+            return await this.fetchWithTimeout(this.PROXY_BASE + encodeURIComponent(cleanUrl), 12000);
+        } catch (proxyErr) {
+            const fallbacks = [
+                `https://api.allorigins.win/raw?url=${encodeURIComponent(cleanUrl)}`,
+                `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(cleanUrl)}`
+            ];
+            return await Promise.any(fallbacks.map(url => this.fetchWithTimeout(url, 5000)));
+        }
     },
 
     async fetchFeedXml(feedUrl) {
