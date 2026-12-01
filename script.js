@@ -563,6 +563,12 @@ const app = {
         return null;
     },
 
+    sanitizeHttpUrl(url) {
+        if (!url) return '#';
+        const trimmed = String(url).trim();
+        return /^https?:\/\//i.test(trimmed) ? trimmed : '#';
+    },
+
     extractImage(item) {
         // 1. Vérifier les images explicites (enclosure / media:content)
         if (item.thumbnail) return item.thumbnail;
@@ -730,23 +736,27 @@ const app = {
             const date = parsedDate
                 ? parsedDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' })
                 : '';
+            const safeArticleUrl = this.sanitizeHttpUrl(article.link);
+            const safeImageUrl = article.extractedImage && /^https?:\/\//i.test(article.extractedImage) ? article.extractedImage : '';
             const isRead = this.state.readArticles.has(article.link);
             const isFav = this.isFavorite(article.link);
 
             const cleanTitle = this.stripHtml(article.title);
             const textContent = this.stripHtml(article.description);
+            const cleanSourceTitle = this.stripHtml(article.sourceTitle);
+            const cleanCategory = this.stripHtml(article.category);
             
             const card = document.createElement('article');
             this.applyReadStyles(card, isRead);
             
             let imageHtml = '';
-            if (article.extractedImage) {
+            if (safeImageUrl) {
                 // IMPORTANT : referrerpolicy="no-referrer" permet de charger l'image sans envoyer de cookies tiers
                 imageHtml = `<div class="h-48 overflow-hidden bg-slate-100 relative">
-                                <img src="${article.extractedImage}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                                <img src="${safeImageUrl}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" referrerpolicy="no-referrer" onerror="this.style.display='none'">
                              </div>`;
             }
-            const safeLink = article.link.replace(/'/g, "\\'");
+            const safeLink = safeArticleUrl.replace(/'/g, "\\'");
 
             card.innerHTML = `
                 ${imageHtml}
@@ -766,17 +776,17 @@ const app = {
 
                 <div class="p-5 flex flex-col flex-1">
                     <div class="flex items-center gap-2 mb-3">
-                        <span class="bg-blue-50 text-blue-700 text-xs font-bold px-2 py-1 rounded border border-blue-100 truncate max-w-[150px]">${article.sourceTitle}</span>
-                        <span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">${article.category}</span>
+                        <span class="bg-blue-50 text-blue-700 text-xs font-bold px-2 py-1 rounded border border-blue-100 truncate max-w-[150px]">${cleanSourceTitle}</span>
+                        <span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">${cleanCategory}</span>
                         <span class="text-xs text-slate-400 ml-auto">${date}</span>
                     </div>
                     <h3 class="text-lg mb-2 leading-tight group-hover:text-blue-600 transition-colors ${isRead ? 'text-slate-600 font-normal' : 'text-slate-800 font-bold'}">
-                        <a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${cleanTitle}</a>
+                        <a href="${safeArticleUrl}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${cleanTitle}</a>
                     </h3>
                     <p class="text-slate-500 text-sm line-clamp-3 mb-4 flex-1">
                         ${textContent.substring(0, 150)}${textContent.length > 150 ? '...' : ''}
                     </p>
-                    <a href="${article.link}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')" class="mt-auto inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
+                    <a href="${safeArticleUrl}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')" class="mt-auto inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
                         Lire l'article <i data-lucide="arrow-right" class="w-4 h-4 ml-1"></i>
                     </a>
                 </div>

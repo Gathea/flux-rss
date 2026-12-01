@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agrégateur de Flux RSS</title>
     
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,7 +26,7 @@
             <h1 class="text-xl font-bold tracking-tight">RSS Reader</h1>
         </div>
         <div class="flex gap-2 sm:gap-3">
-            <button onclick="app.toggleSidebar()" class="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+            <button onclick="app.toggleSidebar()" class="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg" aria-label="Ouvrir ou fermer le menu">
                 <i data-lucide="menu"></i>
             </button>
             
@@ -40,7 +40,7 @@
                 <span class="hidden lg:inline">Mode d'emploi</span>
             </a>
 
-            <button onclick="app.openInfoModal()" class="flex items-center justify-center p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="À propos">
+            <button onclick="app.openInfoModal()" class="flex items-center justify-center p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="À propos" aria-label="À propos">
                 <i data-lucide="info" class="w-5 h-5"></i>
             </button>
 

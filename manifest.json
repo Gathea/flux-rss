@@ -1,4 +1,5 @@
 {
+  "id": "./index.html",
   "name": "RSS Reader — Agrégateur de Flux RSS",
   "short_name": "RSS Reader",
   "description": "Lecteur RSS personnel rapide, privé et sans algorithme.",
