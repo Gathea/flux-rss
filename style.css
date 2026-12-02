@@ -48,3 +48,19 @@ dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
 }
+
+/* Accessible touch targets for sidebar action buttons */
+.sidebar-action-btn {
+    min-inline-size: 28px;
+    min-block-size: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (pointer: coarse) {
+    .sidebar-action-btn {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+    }
+}

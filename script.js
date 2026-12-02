@@ -711,13 +711,13 @@ const app = {
             
             const safeCat = category.replace(/'/g, "\\'");
             const renameBtn = category !== 'Général'
-                ? `<button onclick="app.openRenameModal('${safeCat}')" class="sm:opacity-0 sm:group-hover/header:opacity-100 p-1 hover:bg-slate-200 rounded transition-opacity" title="Renommer" aria-label="Renommer l'onglet">
-                        <i data-lucide="edit-2" class="w-3 h-3 text-slate-500"></i>
+                ? `<button type="button" onclick="app.openRenameModal('${safeCat}')" class="sidebar-action-btn text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded transition-colors" title="Renommer" aria-label="Renommer l'onglet">
+                        <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
                    </button>`
                 : '';
             const deleteBtn = `
-                <button onclick="app.requestDeleteCategory('${safeCat}')" class="sm:opacity-0 sm:group-hover/header:opacity-100 p-1 hover:bg-red-50 rounded transition-opacity" title="Supprimer l'onglet" aria-label="Supprimer l'onglet">
-                    <i data-lucide="trash-2" class="w-3 h-3 text-slate-400 hover:text-red-600"></i>
+                <button type="button" onclick="app.requestDeleteCategory('${safeCat}')" class="sidebar-action-btn text-slate-400 hover:bg-red-50 hover:text-red-600 rounded transition-colors" title="Supprimer l'onglet" aria-label="Supprimer l'onglet">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
             `;
 
@@ -746,12 +746,12 @@ const app = {
                         <img src="https://www.google.com/s2/favicons?domain=${new URL(feed.url).hostname}" alt="" class="w-4 h-4 opacity-70" referrerpolicy="no-referrer">
                         <span class="text-sm font-medium truncate ${isActive ? 'text-blue-700' : ''}">${feed.title}</span>
                     </div>
-                    <div class="flex items-center gap-1">
-                        ${feedUnread > 0 ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full min-w-[1.2rem] text-center">${feedUnread}</span>` : ''}
-                        <button onclick="event.stopPropagation(); app.openRenameFeedModal(${originalIndex})" class="opacity-0 group-hover:opacity-100 p-1 hover:bg-blue-50 hover:text-blue-600 rounded transition-all" title="Renommer le flux">
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        ${feedUnread > 0 ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full min-w-[1.2rem] text-center mr-1">${feedUnread}</span>` : ''}
+                        <button type="button" onclick="event.stopPropagation(); app.openRenameFeedModal(${originalIndex})" class="sidebar-action-btn text-slate-400 hover:bg-blue-50 hover:text-blue-600 rounded transition-colors" title="Renommer le flux" aria-label="Renommer le flux">
                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                         </button>
-                        <button onclick="event.stopPropagation(); app.requestDeleteFeed(${originalIndex})" class="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 hover:text-red-600 rounded transition-all" title="Supprimer">
+                        <button type="button" onclick="event.stopPropagation(); app.requestDeleteFeed(${originalIndex})" class="sidebar-action-btn text-slate-400 hover:bg-red-50 hover:text-red-600 rounded transition-colors" title="Supprimer le flux" aria-label="Supprimer le flux">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
