@@ -707,7 +707,7 @@ const app = {
 
         Object.keys(grouped).sort().forEach(category => {
             const catHeader = document.createElement('div');
-            catHeader.className = "px-4 py-2 mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between group/header";
+            catHeader.className = "px-3 py-2 mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between gap-2 group/header";
             
             const safeCat = category.replace(/'/g, "\\'");
             const renameBtn = category !== 'Général'
@@ -739,14 +739,14 @@ const app = {
                 const feedArticles = this.state.articles.filter(a => a.sourceUrl === feed.url);
                 const feedUnread = feedArticles.filter(a => !this.state.readArticles.has(a.link)).length;
 
-                el.className = `cursor-pointer px-4 py-2.5 mx-2 rounded-md flex items-center justify-between group transition-colors ${isActive ? 'bg-white border border-blue-100 shadow-sm' : 'hover:bg-slate-100 border border-transparent text-slate-600'}`;
+                el.className = `cursor-pointer mx-1 px-2 py-2 rounded-md flex items-center justify-between gap-2 group transition-colors ${isActive ? 'bg-white border border-blue-100 shadow-sm' : 'hover:bg-slate-100 border border-transparent text-slate-600'}`;
                 
                 el.innerHTML = `
-                    <div class="flex items-center gap-3 overflow-hidden flex-1" onclick="app.filterArticles('${feed.url}')">
-                        <img src="https://www.google.com/s2/favicons?domain=${new URL(feed.url).hostname}" alt="" class="w-4 h-4 opacity-70" referrerpolicy="no-referrer">
+                    <div class="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0" onclick="app.filterArticles('${feed.url}')">
+                        <img src="https://www.google.com/s2/favicons?domain=${new URL(feed.url).hostname}" alt="" class="w-4 h-4 opacity-70 shrink-0" referrerpolicy="no-referrer">
                         <span class="text-sm font-medium truncate ${isActive ? 'text-blue-700' : ''}">${feed.title}</span>
                     </div>
-                    <div class="flex items-center gap-0.5 shrink-0">
+                    <div class="flex items-center gap-1 shrink-0 ml-auto">
                         ${feedUnread > 0 ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full min-w-[1.2rem] text-center mr-1">${feedUnread}</span>` : ''}
                         <button type="button" onclick="event.stopPropagation(); app.openRenameFeedModal(${originalIndex})" class="sidebar-action-btn text-slate-400 hover:bg-blue-50 hover:text-blue-600 rounded transition-colors" title="Renommer le flux" aria-label="Renommer le flux">
                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
