@@ -20,16 +20,12 @@
 </head>
 <body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
 
-    <header class="bg-[#cddafd] border-b border-slate-200 h-16 flex items-center justify-between px-6 shrink-0 z-10 shadow-sm">
-        <div class="flex items-center gap-2">
-            <i data-lucide="rss" class="text-blue-600 w-6 h-6"></i>
-            <h1 class="text-xl font-bold tracking-tight">RSS Reader</h1>
+    <header class="bg-[#cddafd] border-b border-slate-200 h-16 flex items-center justify-between px-3 sm:px-6 shrink-0 z-10 shadow-sm">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <i data-lucide="rss" class="text-blue-600 w-5 h-5 sm:w-6 sm:h-6 shrink-0"></i>
+            <h1 class="text-base sm:text-xl font-bold tracking-tight whitespace-nowrap">RSS Reader</h1>
         </div>
-        <div class="flex gap-2 sm:gap-3">
-            <button onclick="app.toggleSidebar()" class="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg" aria-label="Ouvrir ou fermer le menu">
-                <i data-lucide="menu"></i>
-            </button>
-            
+        <div class="flex items-center gap-1.5 sm:gap-3">
             <a href="presentation.html" class="hidden sm:flex items-center gap-1.5 px-2.5 py-2 text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors text-sm font-medium" title="Découvrir les avantages de la PWA">
                 <i data-lucide="award" class="w-4 h-4"></i>
                 <span class="hidden lg:inline">Avantages</span>
@@ -44,19 +40,23 @@
                 <i data-lucide="info" class="w-5 h-5"></i>
             </button>
 
-            <button onclick="app.openFinderModal()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
+            <button onclick="app.openFinderModal()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-2.5 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
                 <i data-lucide="sparkles" class="w-4 h-4"></i>
                 <span class="hidden sm:inline">Explorer Google Actualité</span>
             </button>
 
-            <button onclick="app.openScannerModal()" class="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
+            <button onclick="app.openScannerModal()" class="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-2.5 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
                 <i data-lucide="radar" class="w-4 h-4"></i>
                 <span class="hidden sm:inline">Trouver un flux RSS</span>
             </button>
 
-            <button onclick="app.openModal()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
+            <button onclick="app.openModal()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-2.5 sm:px-4 py-2 rounded-lg font-medium transition-colors text-sm shadow-sm">
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span class="hidden sm:inline">Ajouter un flux</span>
+            </button>
+
+            <button onclick="app.toggleSidebar()" class="md:hidden p-2 text-slate-700 hover:bg-white/60 rounded-lg" aria-label="Ouvrir ou fermer le menu">
+                <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
         </div>
     </header>
