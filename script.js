@@ -272,7 +272,12 @@ const app = {
     },
 
     getCategoryOptions() {
-        const categories = [...new Set(this.state.feeds.map(f => f.category))].sort();
+        const categories = [...new Set(this.state.feeds.map(f => f.category))]
+            .filter(c => c && c.toLowerCase() !== 'actualités')
+            .sort();
+        if (categories.length === 0) {
+            categories.push('Général');
+        }
         let html = categories.map(c => `<option value="${c}">${c}</option>`).join('');
         html += `<option value="__NEW__" class="font-bold text-blue-600 bg-blue-50">+ Créer un dossier...</option>`;
         return html;
