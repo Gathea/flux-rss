@@ -1,11 +1,6 @@
 # ----------------------------------------------------------------------
 # BLOC ROUTAGE DE LA PROD
 # ----------------------------------------------------------------------
-# Bloque l'indexation par les moteurs de recherche 
-<IfModule mod_headers.c>
-    Header set X-Robots-Tag "noindex, nofollow"
-</IfModule>
-
 
 ## Activation du moteur de réécriture (permet d'utiliser mod_rewrite)
   RewriteEngine On
