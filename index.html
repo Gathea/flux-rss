@@ -93,17 +93,17 @@
 
         <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 scroll-smooth relative" id="mainScroll">
             
-            <div id="header-area" class="mb-8">
-                <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
-                    <h2 id="currentFeedTitle" class="text-3xl font-bold text-slate-800">Tous les articles</h2>
-                    <div class="flex gap-2">
-                        <button onclick="app.markAllAsRead()" class="group flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:border-green-300 hover:text-green-600 transition-all shadow-sm" title="Marquer les articles visibles comme lus">
+            <div id="header-area" class="sticky top-0 z-[15] -mx-4 -mt-4 px-4 pt-4 pb-3 md:-mx-8 md:-mt-8 md:px-8 md:pt-6 md:pb-4 mb-6 bg-slate-50/95 backdrop-blur-sm border-b border-slate-200/80">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-1.5">
+                    <h2 id="currentFeedTitle" class="text-xl sm:text-3xl font-bold text-slate-800 truncate">Tous les articles</h2>
+                    <div class="flex gap-2 shrink-0">
+                        <button onclick="app.markAllAsRead()" class="group flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:border-green-300 hover:text-green-600 transition-all shadow-sm" title="Marquer les articles visibles comme lus">
                             <i data-lucide="check-check" class="w-4 h-4"></i>
-                            Marquer tout lu
+                            <span>Marquer tout lu</span>
                         </button>
-                        <button onclick="app.fetchAllFeeds()" class="group flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:border-blue-300 hover:text-blue-600 transition-all shadow-sm">
+                        <button onclick="app.fetchAllFeeds()" class="group flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:border-blue-300 hover:text-blue-600 transition-all shadow-sm">
                             <i data-lucide="refresh-cw" class="w-4 h-4 group-hover:rotate-180 transition-transform duration-500"></i>
-                            Actualiser
+                            <span>Actualiser</span>
                         </button>
                     </div>
                 </div>
