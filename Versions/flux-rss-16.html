@@ -399,6 +399,11 @@
         <span id="toastMsg">Notification</span>
     </div>
 
+    <button type="button" id="backToTopBtn" onclick="app.scrollToTop()" aria-label="Revenir en haut de la page" title="Haut de page"
+        class="fixed right-4 sm:right-6 bottom-32 sm:bottom-24 z-40 w-11 h-11 rounded-full bg-[#10192f] hover:bg-slate-800 text-[#f7bf3e] border border-slate-700 shadow-xl flex items-center justify-center transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+        <i data-lucide="arrow-up" class="w-5 h-5"></i>
+    </button>
+
     <div id="installBanner" class="fixed bottom-0 left-0 right-0 bg-[#10192f] text-white p-3.5 sm:p-4 z-[60] shadow-2xl border-t border-slate-700 transition-transform duration-300">
         <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="flex items-center gap-3">

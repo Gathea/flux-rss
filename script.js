@@ -153,6 +153,26 @@ const app = {
         document.getElementById('renameFeedModal').addEventListener('close', () => {
             this.state.feedToRenameIndex = null;
         });
+
+        const mainScroll = document.getElementById('mainScroll');
+        if (mainScroll) {
+            mainScroll.addEventListener('scroll', () => {
+                const btn = document.getElementById('backToTopBtn');
+                if (!btn) return;
+                if (mainScroll.scrollTop > 300) {
+                    btn.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+                } else {
+                    btn.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+                }
+            }, { passive: true });
+        }
+    },
+
+    scrollToTop() {
+        const mainScroll = document.getElementById('mainScroll');
+        if (!mainScroll) return;
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        mainScroll.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
     },
 
     saveFeeds() {
@@ -1334,16 +1354,25 @@ const app = {
     updateInstallBannerVisibility() {
         const banner = document.getElementById('installBanner');
         const backupSection = document.getElementById('sidebarBackupSection');
+        const backToTopBtn = document.getElementById('backToTopBtn');
         if (!banner) return;
 
         if (this.isAppInstalled()) {
             banner.classList.add('translate-y-full');
             banner.classList.add('hidden');
             if (backupSection) backupSection.classList.remove('pb-28', 'sm:pb-24');
+            if (backToTopBtn) {
+                backToTopBtn.classList.remove('bottom-32', 'sm:bottom-24');
+                backToTopBtn.classList.add('bottom-6');
+            }
             return;
         }
 
         if (backupSection) backupSection.classList.add('pb-28', 'sm:pb-24');
+        if (backToTopBtn) {
+            backToTopBtn.classList.add('bottom-32', 'sm:bottom-24');
+            backToTopBtn.classList.remove('bottom-6');
+        }
         banner.classList.remove('hidden');
         setTimeout(() => banner.classList.remove('translate-y-full'), 50);
     },
