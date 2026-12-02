@@ -102,7 +102,19 @@ curl_setopt_array($ch, [
 $body = curl_exec($ch);
 $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+$curlErrno = curl_errno($ch);
 $curlErr = curl_error($ch);
+
+// Sur localhost Windows sans cacert.pem configuré, réessayer sans vérification CA locale
+$isLocalhost = in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1', ''], true);
+if ($body === false && $isLocalhost && ($curlErrno === 60 || str_contains($curlErr, 'local issuer certificate'))) {
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+    $body = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    $curlErr = curl_error($ch);
+}
 curl_close($ch);
 
 if ($body === false || $httpCode < 200 || $httpCode >= 400) {
