@@ -209,17 +209,20 @@
                     <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
                         <i data-lucide="shield" class="w-4 h-4 text-blue-600"></i> Confidentialité & Technique
                     </h4>
-                    <ul class="text-xs text-slate-500 space-y-2 list-disc pl-4">
-                        <li><strong>Données&nbsp;:</strong> aucune donnée personnelle n'est collectée ni envoyée à un
-                            serveur
-                            tiers. Vos flux et favoris sont stockés dans le <code>LocalStorage</code> de votre appareil.
-                        </li>
-                        <li><strong>Proxy &amp; Parseur&nbsp;:</strong> les flux RSS/Atom sont récupérés via le
-                            mini-proxy
-                            PHP local (<code>proxy.php</code>) et analysés directement par votre navigateur, sans limite
-                            de sources.</li>
-                        <li><strong>Licence&nbsp;:</strong> outil gratuit et open-source sous licence MIT.</li>
-                    </ul>
+                    <dl class="text-xs text-slate-500 space-y-2">
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Données&nbsp;:</dt>
+                            <dd class="inline">aucune donnée personnelle n'est collectée ni envoyée à un serveur tiers. Vos flux et favoris sont stockés dans le <code>LocalStorage</code> de votre appareil.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Proxy &amp; Parseur&nbsp;:</dt>
+                            <dd class="inline">les flux RSS/Atom sont récupérés via le mini-proxy PHP local (<code>proxy.php</code>) et analysés directement par votre navigateur, sans limite de sources.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Licence&nbsp;:</dt>
+                            <dd class="inline">outil gratuit et open-source sous licence MIT.</dd>
+                        </div>
+                    </dl>
                     <div class="flex flex-wrap gap-2 mt-4">
                         <a href="presentation.html"
                             class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors">
@@ -236,31 +239,40 @@
                     <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
                         <i data-lucide="scale" class="w-4 h-4 text-slate-600"></i> Mentions légales
                     </h4>
-                    <ul class="text-xs text-slate-500 space-y-2 list-disc pl-4">
-                        <li><strong>Éditeur &amp; Publication&nbsp;:</strong> <a href="https://www.gaillard-thierry.fr"
-                                class="text-blue-600 hover:underline">Thierry P. Gaillard</a>.</li>
-                        <li><strong>Contact&nbsp;:</strong> <a href="https://www.gaillard-thierry.fr/contact"
-                                class="text-blue-600 hover:underline">voir formulaire de
-                                contact</a>.</li>
-                        <li><strong>Hébergeur&nbsp;:</strong> <a href="https://www.o2switch.fr"
-                                class="text-blue-600 hover:underline">O2switch SAS</a> — Chemin des Pardiaux, 63000
-                            Clermont-Ferrand, France — Tél.&nbsp;: 04 44 44 60 40.</li>
-                        <li><strong>RGPD &amp; Cookies&nbsp;:</strong> aucun cookie traceur ni outil de mesure d'audience
-                            n'est utilisé. Aucune donnée personnelle n'est collectée&nbsp;; vos abonnements, favoris et états
-                            de lecture restent stockés uniquement dans le <code>LocalStorage</code> de votre appareil.
-                        </li>
-                        <li><strong>Relais technique (<code>proxy.php</code>)&nbsp;:</strong> le serveur relais récupère
-                            uniquement les flux RSS demandés et ne conserve ni n'enregistre aucun historique de lecture
-                            ou donnée personnelle.</li>
-                        <li><strong>Permissions&nbsp;:</strong> l'application ne demande ni n'accède à aucune permission
-                            sensible (localisation, caméra, microphone, contacts).</li>
-                        <li><strong>Suppression des données&nbsp;:</strong> vous pouvez effacer toutes vos données à tout
-                            moment en supprimant vos flux dans l'application ou en vidant les données du site dans votre
-                            navigateur.</li>
-                        <li><strong>Contenus RSS&nbsp;:</strong> les titres, extraits et visuels affichés proviennent des
-                            flux RSS publics choisis par l'utilisateur et demeurent la propriété de leurs éditeurs
-                            respectifs.</li>
-                    </ul>
+                    <dl class="text-xs text-slate-500 space-y-2">
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Éditeur &amp; Publication&nbsp;:</dt>
+                            <dd class="inline"><a href="https://www.gaillard-thierry.fr" class="text-blue-600 hover:underline">Thierry P. Gaillard</a>.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Contact&nbsp;:</dt>
+                            <dd class="inline"><a href="https://www.gaillard-thierry.fr/contact" class="text-blue-600 hover:underline">voir formulaire de contact</a>.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Hébergeur&nbsp;:</dt>
+                            <dd class="inline"><a href="https://www.o2switch.fr" class="text-blue-600 hover:underline">O2switch SAS</a> — Chemin des Pardiaux, 63000 Clermont-Ferrand, France — Tél.&nbsp;: 04 44 44 60 40.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">RGPD &amp; Cookies&nbsp;:</dt>
+                            <dd class="inline">aucun cookie traceur ni outil de mesure d'audience n'est utilisé. Aucune donnée personnelle n'est collectée&nbsp;; vos abonnements, favoris et états de lecture restent stockés uniquement dans le <code>LocalStorage</code> de votre appareil.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Relais technique (<code>proxy.php</code>)&nbsp;:</dt>
+                            <dd class="inline">le serveur relais récupère uniquement les flux RSS demandés et ne conserve ni n'enregistre aucun historique de lecture ou donnée personnelle.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Permissions&nbsp;:</dt>
+                            <dd class="inline">l'application ne demande ni n'accède à aucune permission sensible (localisation, caméra, microphone, contacts).</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Suppression des données&nbsp;:</dt>
+                            <dd class="inline">vous pouvez effacer toutes vos données à tout moment en supprimant vos flux dans l'application ou en vidant les données du site dans votre navigateur.</dd>
+                        </div>
+                        <div>
+                            <dt class="inline font-semibold text-slate-700">Contenus RSS&nbsp;:</dt>
+                            <dd class="inline">les titres, extraits et visuels affichés proviennent des flux RSS publics choisis par l'utilisateur et demeurent la propriété de leurs éditeurs respectifs.</dd>
+                        </div>
+                    </dl>
                 </section>
                 <hr class="border-slate-100">
                 <section>
