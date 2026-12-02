@@ -351,6 +351,24 @@
         </div>
     </dialog>
 
+    <dialog id="deleteCategoryModal" closedby="any" aria-labelledby="deleteCategoryModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-sm border-0">
+        <div id="deleteCategoryModalContent">
+            <div class="p-6 text-center">
+                <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="alert-triangle" class="text-red-600 w-6 h-6"></i>
+                </div>
+                <h3 id="deleteCategoryModalTitle" class="text-lg font-bold text-slate-800 mb-2">Supprimer cet onglet ?</h3>
+                <p class="text-slate-600 text-sm mb-6">
+                    Attention : si vous continuez, <strong>toutes les sources</strong> (<span id="deleteCategoryCount" class="font-semibold"></span>) de l'onglet « <span id="deleteCategoryName" class="font-semibold"></span> » seront définitivement supprimées.
+                </p>
+                <div class="flex gap-3 justify-center">
+                    <button type="button" autofocus onclick="app.closeDeleteCategoryModal()" class="px-4 py-2 text-slate-700 bg-slate-100 font-medium hover:bg-slate-200 rounded-lg transition-colors">Revenir en arrière</button>
+                    <button type="button" onclick="app.confirmDeleteCategory()" class="px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 shadow-md transition-all active:scale-95">Supprimer tout</button>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
     <dialog id="renameModal" closedby="any" aria-labelledby="renameModalTitle" class="m-auto p-0 bg-white rounded-xl shadow-2xl w-[calc(100%-2rem)] max-w-sm border-0">
         <div id="renameModalContent">
             <div class="p-6">

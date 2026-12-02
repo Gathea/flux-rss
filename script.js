@@ -50,6 +50,7 @@ const app = {
         feedToDeleteIndex: null,
         feedToRenameIndex: null,
         categoryToRename: null,
+        categoryToDelete: null,
         foundFeed: null,
         scannedFeed: null
     },
@@ -142,6 +143,9 @@ const app = {
         });
         document.getElementById('deleteModal').addEventListener('close', () => {
             this.state.feedToDeleteIndex = null;
+        });
+        document.getElementById('deleteCategoryModal').addEventListener('close', () => {
+            this.state.categoryToDelete = null;
         });
         document.getElementById('renameModal').addEventListener('close', () => {
             this.state.categoryToRename = null;
@@ -705,21 +709,26 @@ const app = {
             const catHeader = document.createElement('div');
             catHeader.className = "px-4 py-2 mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between group/header";
             
-            let renameBtn = '';
-            if (category !== 'Général') {
-                const safeCat = category.replace(/'/g, "\\'");
-                renameBtn = `
-                    <button onclick="app.openRenameModal('${safeCat}')" class="opacity-0 group-hover/header:opacity-100 p-1 hover:bg-slate-200 rounded transition-opacity" title="Renommer">
+            const safeCat = category.replace(/'/g, "\\'");
+            const renameBtn = category !== 'Général'
+                ? `<button onclick="app.openRenameModal('${safeCat}')" class="sm:opacity-0 sm:group-hover/header:opacity-100 p-1 hover:bg-slate-200 rounded transition-opacity" title="Renommer" aria-label="Renommer l'onglet">
                         <i data-lucide="edit-2" class="w-3 h-3 text-slate-500"></i>
-                    </button>
-                `;
-            }
+                   </button>`
+                : '';
+            const deleteBtn = `
+                <button onclick="app.requestDeleteCategory('${safeCat}')" class="sm:opacity-0 sm:group-hover/header:opacity-100 p-1 hover:bg-red-50 rounded transition-opacity" title="Supprimer l'onglet" aria-label="Supprimer l'onglet">
+                    <i data-lucide="trash-2" class="w-3 h-3 text-slate-400 hover:text-red-600"></i>
+                </button>
+            `;
 
             catHeader.innerHTML = `
-                <div class="flex items-center gap-2">
-                    <i data-lucide="folder" class="w-3 h-3"></i> ${category}
+                <div class="flex items-center gap-2 min-w-0 truncate">
+                    <i data-lucide="folder" class="w-3 h-3 shrink-0"></i> <span class="truncate">${this.escapeHtml(category)}</span>
                 </div>
-                ${renameBtn}
+                <div class="flex items-center gap-1 shrink-0">
+                    ${renameBtn}
+                    ${deleteBtn}
+                </div>
             `;
             list.appendChild(catHeader);
 
@@ -1165,6 +1174,49 @@ const app = {
     closeDeleteModal() {
         const modal = document.getElementById('deleteModal');
         if (modal.open) modal.close();
+    },
+
+    requestDeleteCategory(categoryName) {
+        this.state.categoryToDelete = categoryName;
+        const count = this.state.feeds.filter(f => (f.category || 'Général') === categoryName).length;
+        document.getElementById('deleteCategoryName').innerText = categoryName;
+        document.getElementById('deleteCategoryCount').innerText = `${count} source${count > 1 ? 's' : ''}`;
+        const modal = document.getElementById('deleteCategoryModal');
+        if (!modal.open) modal.showModal();
+    },
+
+    confirmDeleteCategory() {
+        const categoryName = this.state.categoryToDelete;
+        if (!categoryName) {
+            this.closeDeleteCategoryModal();
+            return;
+        }
+
+        const removedUrls = new Set(
+            this.state.feeds
+                .filter(f => (f.category || 'Général') === categoryName)
+                .map(f => f.url)
+        );
+
+        this.state.feeds = this.state.feeds.filter(f => (f.category || 'Général') !== categoryName);
+        this.state.articles = this.state.articles.filter(a => !removedUrls.has(a.sourceUrl));
+
+        if (removedUrls.has(this.state.filter)) {
+            this.state.filter = 'all';
+            this.state.visibleCount = this.PAGE_SIZE;
+        }
+
+        this.saveFeeds();
+        this.saveCache();
+        this.renderFeedList();
+        this.renderArticles(true);
+        this.showToast(`Onglet « ${categoryName} » et ses sources supprimés`);
+        this.closeDeleteCategoryModal();
+    },
+
+    closeDeleteCategoryModal() {
+        const modal = document.getElementById('deleteCategoryModal');
+        if (modal && modal.open) modal.close();
     },
 
     openRenameModal(categoryName) {
