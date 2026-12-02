@@ -91,9 +91,9 @@
 
         <div id="overlay" onclick="app.toggleSidebar()" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden glass"></div>
 
-        <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 scroll-smooth relative" id="mainScroll">
+        <main class="flex-1 flex flex-col overflow-hidden bg-slate-50 relative">
             
-            <div id="header-area" class="sticky top-0 z-[15] -mx-4 -mt-4 px-4 pt-4 pb-3 md:-mx-8 md:-mt-8 md:px-8 md:pt-6 md:pb-4 mb-6 bg-slate-50/95 backdrop-blur-sm border-b border-slate-200/80">
+            <div id="header-area" class="shrink-0 px-4 py-3 md:px-8 md:py-5 bg-slate-50 border-b border-slate-200">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-1.5">
                     <h2 id="currentFeedTitle" class="text-xl sm:text-3xl font-bold text-slate-800 truncate">Tous les articles</h2>
                     <div class="flex gap-2 shrink-0">
@@ -113,24 +113,26 @@
                 </div>
             </div>
 
-            <div id="loader" class="hidden flex justify-center items-center py-20">
-                <div class="loader"></div>
-            </div>
-
-            <div id="articlesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
+            <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth" id="mainScroll">
+                <div id="loader" class="hidden flex justify-center items-center py-20">
+                    <div class="loader"></div>
                 </div>
 
-            <div id="emptyState" class="hidden flex flex-col items-center justify-center h-full text-slate-400 mt-20">
-                <i data-lucide="newspaper" class="w-16 h-16 mb-4 opacity-50"></i>
-                <p class="text-lg">Aucun article à afficher.</p>
-                <button onclick="app.fetchAllFeeds()" class="mt-4 text-blue-600 hover:underline">Rafraîchir maintenant</button>
-            </div>
+                <div id="articlesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
+                    </div>
 
-            <footer class="mt-12 mb-20 p-6 bg-[#cddafd] border-t border-slate-200 rounded-xl text-center text-xs text-slate-700">
-                <p>
-                    Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-900 hover:text-blue-700 underline transition-colors">Thierry P. Gaillard</a>
-                </p>
-            </footer>
+                <div id="emptyState" class="hidden flex flex-col items-center justify-center h-full text-slate-400 mt-20">
+                    <i data-lucide="newspaper" class="w-16 h-16 mb-4 opacity-50"></i>
+                    <p class="text-lg">Aucun article à afficher.</p>
+                    <button onclick="app.fetchAllFeeds()" class="mt-4 text-blue-600 hover:underline">Rafraîchir maintenant</button>
+                </div>
+
+                <footer class="mt-12 mb-20 p-6 bg-[#cddafd] border-t border-slate-200 rounded-xl text-center text-xs text-slate-700">
+                    <p>
+                        Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-900 hover:text-blue-700 underline transition-colors">Thierry P. Gaillard</a>
+                    </p>
+                </footer>
+            </div>
         </main>
     </div>
 
