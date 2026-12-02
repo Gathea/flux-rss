@@ -121,6 +121,13 @@
                 <div id="articlesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
                     </div>
 
+                <div id="loadMoreWrapper" class="hidden flex justify-center mt-8">
+                    <button type="button" onclick="app.loadMoreArticles()" class="px-6 py-3 bg-[#10192f] hover:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors flex items-center gap-2">
+                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                        <span id="loadMoreLabel">Afficher plus</span>
+                    </button>
+                </div>
+
                 <div id="emptyState" class="hidden flex flex-col items-center justify-center h-full text-slate-400 mt-20">
                     <i data-lucide="newspaper" class="w-16 h-16 mb-4 opacity-50"></i>
                     <p class="text-lg">Aucun article à afficher.</p>

@@ -36,6 +36,7 @@ const app = {
     STORAGE_KEY_CACHE: 'rss_articles_cache_v1',
     STORAGE_KEY_INSTALLED: 'rss_pwa_installed',
     PROXY_BASE: './proxy.php?url=',
+    PAGE_SIZE: 30,
     
     state: {
         feeds: [],
@@ -44,6 +45,7 @@ const app = {
         favorites: [],
         loading: false,
         filter: 'all',
+        visibleCount: 30,
         storageAvailable: true,
         feedToDeleteIndex: null,
         feedToRenameIndex: null,
@@ -746,9 +748,11 @@ const app = {
         lucide.createIcons();
     },
 
-    renderArticles() {
+    renderArticles(resetScroll = true) {
         const grid = document.getElementById('articlesGrid');
         const empty = document.getElementById('emptyState');
+        const loadMoreWrapper = document.getElementById('loadMoreWrapper');
+        const loadMoreLabel = document.getElementById('loadMoreLabel');
         grid.innerHTML = '';
 
         let filtered = [];
@@ -766,11 +770,23 @@ const app = {
 
         if (filtered.length === 0 && !this.state.loading) {
             empty.classList.remove('hidden');
+            if (loadMoreWrapper) loadMoreWrapper.classList.add('hidden');
             return;
         }
         empty.classList.add('hidden');
 
-        filtered.forEach(article => {
+        const visibleArticles = filtered.slice(0, this.state.visibleCount);
+        const remaining = filtered.length - visibleArticles.length;
+        if (loadMoreWrapper && loadMoreLabel) {
+            if (remaining > 0) {
+                loadMoreLabel.innerText = `Afficher plus (${remaining} restants)`;
+                loadMoreWrapper.classList.remove('hidden');
+            } else {
+                loadMoreWrapper.classList.add('hidden');
+            }
+        }
+
+        visibleArticles.forEach(article => {
             const parsedDate = this.parseDate(article.pubDate);
             const date = parsedDate
                 ? parsedDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' })
@@ -833,13 +849,21 @@ const app = {
             grid.appendChild(card);
         });
         lucide.createIcons();
-        document.getElementById('mainScroll').scrollTop = 0;
+        if (resetScroll) {
+            document.getElementById('mainScroll').scrollTop = 0;
+        }
+    },
+
+    loadMoreArticles() {
+        this.state.visibleCount += this.PAGE_SIZE;
+        this.renderArticles(false);
     },
 
     filterArticles(filterUrl) {
         this.state.filter = filterUrl;
+        this.state.visibleCount = this.PAGE_SIZE;
         this.renderFeedList(); 
-        this.renderArticles();
+        this.renderArticles(true);
         if(window.innerWidth < 768) this.toggleSidebar();
     },
 
