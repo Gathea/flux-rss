@@ -579,6 +579,73 @@ const app = {
         return (doc.body.textContent || '').trim();
     },
 
+    sanitizeToFragment(html, baseUrl = '') {
+        const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+        const allowedTags = new Set([
+            'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI',
+            'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'A', 'IMG', 'PRE', 'CODE',
+            'FIGURE', 'FIGCAPTION', 'SPAN', 'DIV'
+        ]);
+        const resolveSafeUrl = (raw) => {
+            if (!raw) return null;
+            try {
+                const resolved = baseUrl ? new URL(raw, baseUrl).href : new URL(raw).href;
+                return /^https?:\/\//i.test(resolved) ? resolved : null;
+            } catch (e) {
+                return null;
+            }
+        };
+
+        const walk = (node) => {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return document.createTextNode(node.textContent);
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                return null;
+            }
+            const tag = node.tagName.toUpperCase();
+            if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT', 'SVG'].includes(tag)) {
+                return null;
+            }
+            if (!allowedTags.has(tag)) {
+                const frag = document.createDocumentFragment();
+                node.childNodes.forEach(child => {
+                    const cleanChild = walk(child);
+                    if (cleanChild) frag.appendChild(cleanChild);
+                });
+                return frag;
+            }
+            const el = document.createElement(tag.toLowerCase());
+            if (tag === 'A') {
+                const href = resolveSafeUrl(node.getAttribute('href'));
+                if (href) {
+                    el.setAttribute('href', href);
+                    el.setAttribute('target', '_blank');
+                    el.setAttribute('rel', 'noopener noreferrer');
+                }
+            } else if (tag === 'IMG') {
+                const src = resolveSafeUrl(node.getAttribute('src'));
+                if (!src) return null;
+                el.setAttribute('src', src);
+                el.setAttribute('alt', node.getAttribute('alt') || '');
+                el.setAttribute('loading', 'lazy');
+                el.setAttribute('referrerpolicy', 'no-referrer');
+            }
+            node.childNodes.forEach(child => {
+                const cleanChild = walk(child);
+                if (cleanChild) el.appendChild(cleanChild);
+            });
+            return el;
+        };
+
+        const fragment = document.createDocumentFragment();
+        doc.body.childNodes.forEach(child => {
+            const clean = walk(child);
+            if (clean) fragment.appendChild(clean);
+        });
+        return fragment;
+    },
+
     escapeHtml(text) {
         if (!text) return '';
         return String(text)
@@ -820,12 +887,12 @@ const app = {
                         <span class="text-xs text-slate-400 ml-auto">${date}</span>
                     </div>
                     <h3 class="text-lg mb-2 leading-tight group-hover:text-blue-600 transition-colors ${isRead ? 'text-slate-600 font-normal' : 'text-slate-800 font-bold'}">
-                        <a href="${safeArticleUrl}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')">${cleanTitle}</a>
+                        <a href="${safeArticleUrl}" target="_blank" rel="noopener noreferrer" onclick="event.preventDefault(); app.openArticleReader('${safeLink}')">${cleanTitle}</a>
                     </h3>
                     <p class="text-slate-500 text-sm line-clamp-3 mb-4 flex-1">
                         ${textContent.substring(0, 150)}${textContent.length > 150 ? '...' : ''}
                     </p>
-                    <a href="${safeArticleUrl}" target="_blank" rel="noopener noreferrer" onclick="app.markAsRead('${safeLink}')" class="mt-auto inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
+                    <a href="${safeArticleUrl}" target="_blank" rel="noopener noreferrer" onclick="event.preventDefault(); app.openArticleReader('${safeLink}')" class="mt-auto inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
                         Lire l'article <i data-lucide="arrow-right" class="w-4 h-4 ml-1"></i>
                     </a>
                 </div>
@@ -1100,6 +1167,75 @@ const app = {
         this.fetchAllFeeds();
         this.closeFinderModal();
         this.showToast('Flux ajouté avec succès !');
+    },
+
+    async openArticleReader(link) {
+        const article = this.state.articles.find(a => a.link === link)
+            || this.state.favorites.find(a => a.link === link);
+        if (!article) return;
+
+        this.markAsRead(link);
+
+        const modal = document.getElementById('readerModal');
+        const safeUrl = this.sanitizeHttpUrl(article.link);
+        const parsedDate = this.parseDate(article.pubDate);
+
+        document.getElementById('readerSourceBadge').innerText = this.stripHtml(article.sourceTitle) || 'Flux RSS';
+        document.getElementById('readerCategoryBadge').innerText = this.stripHtml(article.category) || 'Général';
+        document.getElementById('readerDate').innerText = parsedDate
+            ? parsedDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            : '';
+        document.getElementById('readerOriginalLink').href = safeUrl;
+        document.getElementById('readerModalTitle').innerText = this.stripHtml(article.title) || 'Sans titre';
+
+        const coverImg = document.getElementById('readerCoverImg');
+        if (article.extractedImage && /^https?:\/\//i.test(article.extractedImage)) {
+            coverImg.src = article.extractedImage;
+            coverImg.classList.remove('hidden');
+        } else {
+            coverImg.classList.add('hidden');
+            coverImg.removeAttribute('src');
+        }
+
+        const contentEl = document.getElementById('readerContent');
+        const rssHtml = article.description || article.content || '';
+        contentEl.replaceChildren(this.sanitizeToFragment(rssHtml, safeUrl));
+
+        if (!modal.open) modal.showModal();
+        lucide.createIcons();
+
+        // Si le flux ne fournit qu'un court résumé, tenter d'extraire l'article complet via le proxy
+        const plainLen = this.stripHtml(rssHtml).length;
+        const statusEl = document.getElementById('readerFetchStatus');
+        if (plainLen < 500 && safeUrl !== '#') {
+            statusEl.classList.remove('hidden');
+            try {
+                const pageHtml = await this.fetchFeedText(safeUrl);
+                const doc = new DOMParser().parseFromString(pageHtml, 'text/html');
+                const container = doc.querySelector('article') || doc.querySelector('main') || doc.querySelector('[role="main"]');
+                if (container) {
+                    const paragraphs = Array.from(container.querySelectorAll('p, h2, h3, blockquote, ul, ol'))
+                        .filter(el => el.textContent.trim().length > 20);
+                    if (paragraphs.length >= 2) {
+                        const extractedHtml = paragraphs.map(p => p.outerHTML).join('');
+                        if (this.stripHtml(extractedHtml).length > plainLen) {
+                            contentEl.replaceChildren(this.sanitizeToFragment(extractedHtml, safeUrl));
+                        }
+                    }
+                }
+            } catch (e) {
+                // Conserver silencieusement l'extrait RSS déjà affiché
+            } finally {
+                statusEl.classList.add('hidden');
+            }
+        } else {
+            statusEl.classList.add('hidden');
+        }
+    },
+
+    closeReaderModal() {
+        const modal = document.getElementById('readerModal');
+        if (modal && modal.open) modal.close();
     },
 
     openInfoModal() {
