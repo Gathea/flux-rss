@@ -135,8 +135,10 @@
                 </div>
 
                 <footer class="mt-12 mb-20 p-6 bg-[#cddafd] border-t border-slate-200 rounded-xl text-center text-xs text-slate-700">
-                    <p>
-                        Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-900 hover:text-blue-700 underline transition-colors">Thierry P. Gaillard</a>
+                    <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                        <span>Conçu avec soin par <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-slate-900 hover:text-blue-700 underline transition-colors">Thierry P. Gaillard</a></span>
+                        <span aria-hidden="true">•</span>
+                        <button type="button" onclick="app.openInfoModal()" class="text-slate-700 hover:text-blue-700 underline transition-colors">Mentions légales</button>
                     </p>
                 </footer>
             </div>
@@ -148,7 +150,7 @@
             <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50 rounded-t-xl">
                 <div class="flex items-center gap-2">
                     <i data-lucide="info" class="text-slate-600 w-5 h-5"></i>
-                    <h3 id="infoModalTitle" class="text-lg font-bold text-slate-800">À propos</h3>
+                    <h3 id="infoModalTitle" class="text-lg font-bold text-slate-800">À propos &amp; Mentions légales</h3>
                 </div>
                 <button type="button" onclick="app.closeInfoModal()" class="text-slate-400 hover:text-slate-600" aria-label="Fermer">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -183,6 +185,19 @@
                             <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Lire le mode d'emploi
                         </a>
                     </div>
+                </section>
+                <hr class="border-slate-100">
+                <section>
+                    <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="scale" class="w-4 h-4 text-slate-600"></i> Mentions légales
+                    </h4>
+                    <ul class="text-xs text-slate-500 space-y-2 list-disc pl-4">
+                        <li><strong>Éditeur &amp; Publication :</strong> Thierry P. Gaillard — <a href="https://www.gaillard-thierry.com" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">gaillard-thierry.com</a>.</li>
+                        <li><strong>Contact :</strong> <a href="https://www.gaillard-thierry.fr/contact" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Page de contact (gaillard-thierry.fr/contact)</a>.</li>
+                        <li><strong>Hébergeur :</strong> o2switch SAS — Chemin des Pardiaux, 63000 Clermont-Ferrand, France — Tél. : 04 44 44 60 40 (<a href="https://www.o2switch.fr" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">o2switch.fr</a>).</li>
+                        <li><strong>RGPD &amp; Cookies :</strong> Aucun cookie traceur ni outil de mesure d'audience n'est utilisé. Aucune donnée personnelle n'est collectée ; vos abonnements, favoris et états de lecture restent stockés uniquement dans le <code>LocalStorage</code> de votre appareil.</li>
+                        <li><strong>Contenus RSS :</strong> Les titres, extraits et visuels affichés proviennent des flux RSS publics choisis par l'utilisateur et demeurent la propriété de leurs éditeurs respectifs.</li>
+                    </ul>
                 </section>
                 <hr class="border-slate-100">
                 <section>
