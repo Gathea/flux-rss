@@ -426,7 +426,7 @@ const app = {
                 `https://api.allorigins.win/raw?url=${encodeURIComponent(cleanUrl)}`,
                 `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(cleanUrl)}`
             ];
-            return await Promise.any(fallbacks.map(url => this.fetchWithTimeout(url, 5000)));
+            return await Promise.any(fallbacks.map(url => this.fetchWithTimeout(url, 12000)));
         }
     },
 
