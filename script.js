@@ -1362,7 +1362,7 @@ const app = {
             banner.classList.add('hidden');
             if (backupSection) backupSection.classList.remove('pb-28', 'sm:pb-24');
             if (backToTopBtn) {
-                backToTopBtn.classList.remove('bottom-32', 'sm:bottom-24');
+                backToTopBtn.classList.remove('bottom-36', 'sm:bottom-24');
                 backToTopBtn.classList.add('bottom-6');
             }
             return;
@@ -1370,7 +1370,7 @@ const app = {
 
         if (backupSection) backupSection.classList.add('pb-28', 'sm:pb-24');
         if (backToTopBtn) {
-            backToTopBtn.classList.add('bottom-32', 'sm:bottom-24');
+            backToTopBtn.classList.add('bottom-36', 'sm:bottom-24');
             backToTopBtn.classList.remove('bottom-6');
         }
         banner.classList.remove('hidden');
